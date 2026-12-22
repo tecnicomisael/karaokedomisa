@@ -345,8 +345,9 @@
       </div>
 
       <div id="admin-login-box" class="space-y-3">
-        <input id="admin-pass-input" type="password" placeholder="Digite a senha (misa2026)"
-          class="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-sm" />
+        <input id="admin-pass-input" type="password" placeholder="Digite sua senha"
+  onkeydown="if(event.key==='Enter') unlockAdmin()"
+  class="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-sm" />
         <button onclick="unlockAdmin()" class="btn-gold w-full py-3 rounded-xl font-bold text-sm">Entrar</button>
       </div>
 
@@ -432,6 +433,10 @@
     // Detecta se é modo celular (pelo QR Code) ou TV
     const params = new URLSearchParams(window.location.search);
     const isMobileMode = params.get('modo') === 'controle';
+    const isAdminMode = params.get('modo') === 'admin';
+if (isAdminMode) {
+  document.getElementById('admin-modal').classList.remove('hidden');
+}
 
     if (isMobileMode) {
       document.getElementById('mode-mobile').classList.remove('hidden');
