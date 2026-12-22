@@ -2,169 +2,383 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Karaokê do Misa</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body { background: radial-gradient(circle at top, #1e1b4b 0%, #09090b 65%); }
+    * { font-family: 'Plus Jakarta Sans', sans-serif; }
+    body {
+      background: #070812;
+      background-image: radial-gradient(circle at 50% 0%, #1a1d3a 0%, #070812 65%);
+      overflow-x: hidden;
+    }
+    /* Luzinhas modernas no topo */
+    .party-lights {
+      height: 12px;
+      background-image: radial-gradient(circle, #facc15 3px, transparent 4px),
+                        radial-gradient(circle, #ec4899 3px, transparent 4px),
+                        radial-gradient(circle, #22d3ee 3px, transparent 4px),
+                        radial-gradient(circle, #4ade80 3px, transparent 4px);
+      background-size: 80px 12px;
+      background-position: 0 0, 20px 2px, 40px 0, 60px 2px;
+      opacity: 0.85;
+    }
+    /* Animação dos emojis voando na TV */
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.7) rotate(-10deg); opacity: 0; }
+      15% { opacity: 1; transform: translateY(-60px) scale(1.2) rotate(8deg); }
+      100% { transform: translateY(-85vh) scale(1.5) rotate(-12deg); opacity: 0; }
+    }
+    .emoji-float {
+      position: fixed;
+      bottom: 80px;
+      font-size: 3.5rem;
+      pointer-events: none;
+      z-index: 9999;
+      animation: floatUp 2.8s ease-out forwards;
+      filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.5));
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+      color: #09090b;
+      box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.45);
+    }
+    .btn-gold:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .btn-gold:active { transform: translateY(1px); }
   </style>
 </head>
-<body class="text-white min-h-screen font-sans selection:bg-fuchsia-500">
+<body class="text-white min-h-screen flex flex-col">
 
-  <!-- Topo com Navegação -->
-  <header class="border-b border-white/10 bg-black/40 backdrop-blur-md sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-fuchsia-500 to-indigo-600 flex items-center justify-center text-lg shadow-lg">🎤</div>
-        <div>
-          <h1 class="text-lg font-black bg-gradient-to-r from-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">Karaokê do Misa</h1>
-          <p id="header-subtitle" class="text-[11px] text-zinc-400">Online • Tempo Real</p>
-        </div>
+  <!-- Barra de luzes no topo -->
+  <div class="party-lights w-full fixed top-0 left-0 z-50 pointer-events-none"></div>
+
+  <!-- Container de emojis flutuantes na TV -->
+  <div id="emoji-stage"></div>
+
+  <!-- ================= COMPONENTE: LOGO DO KARAOKÊ DO MISA ================= -->
+  <template id="logo-template">
+    <div class="inline-flex items-center gap-2.5 select-none">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/30 text-zinc-950">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" x2="12" y1="19" y2="22"/>
+        </svg>
       </div>
-
-      <nav id="main-nav" class="flex items-center gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
-        <button onclick="switchTab('tv')" id="tab-tv" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-fuchsia-600 text-white">📺 TV / Palco</button>
-        <button onclick="switchTab('controle')" id="tab-controle" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-zinc-300 hover:bg-white/10">📱 Pedir Música</button>
-        <button onclick="switchTab('admin')" id="tab-admin" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-zinc-300 hover:bg-white/10">🔒 Admin</button>
-      </nav>
+      <div class="leading-none">
+        <span class="block text-[11px] font-extrabold tracking-widest uppercase text-zinc-300">Karaokê</span>
+        <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-yellow-400 text-zinc-950 text-xs font-black tracking-tight">do Misa</span>
+      </div>
     </div>
-  </header>
+  </template>
 
-  <main class="max-w-7xl mx-auto px-4 py-6">
+  <!-- ========================================================================= -->
+  <!-- MODO TV / PALCO                                                           -->
+  <!-- ========================================================================= -->
+  <div id="mode-tv" class="hidden min-h-screen flex flex-col justify-between pt-4">
 
-    <!-- ================= TELA 1: TV / PALCO ================= -->
-    <section id="view-tv" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2 space-y-4">
-        <div class="relative aspect-video bg-black rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
-          <div id="player" class="w-full h-full"></div>
-          <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950/90 text-center p-6">
-            <span class="text-5xl mb-3">🎶</span>
-            <h2 class="text-2xl font-bold mb-1">Palco livre no Karaokê do Misa!</h2>
-            <p class="text-zinc-400 text-sm">Escaneie o QR Code ao lado para escolher a próxima música.</p>
-          </div>
-        </div>
+    <!-- TELA TV 1: ABERTURA -->
+    <section id="tv-screen-splash" class="flex-1 flex flex-col items-center justify-center px-6 text-center relative">
+      <button onclick="openAdminModal()" class="absolute top-4 right-6 text-xs text-zinc-500 hover:text-yellow-400 transition">
+        🔒 Admin
+      </button>
 
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-          <div class="min-w-0 flex-1">
-            <p class="text-xs uppercase tracking-wider text-fuchsia-400 font-bold">Tocando agora</p>
-            <h2 id="now-playing-title" class="text-lg font-bold truncate">Nenhuma música</h2>
-            <p id="now-playing-singer" class="text-sm text-zinc-400 truncate">Aguardando próximo cantor...</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="if(window.ytPlayer) window.ytPlayer.playVideo()" class="px-3 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-xs font-bold">▶ Play</button>
-            <button onclick="if(window.ytPlayer) window.ytPlayer.pauseVideo()" class="px-3 py-2 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-xs font-bold">⏸ Pause</button>
-            <button onclick="window.playNext()" class="px-3 py-2 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-bold">⏭ Pular</button>
-          </div>
-        </div>
-      </div>
+      <div class="logo-slot mb-10 scale-125"></div>
 
-      <aside class="space-y-4">
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-4 text-center">
-          <p class="text-xs font-bold text-fuchsia-300 mb-2 uppercase">Entre pelo celular</p>
-          <div id="tv-qrcode" class="bg-white p-2 rounded-xl inline-block mb-2"></div>
-          <p class="text-[11px] text-zinc-400">Aponte a câmera para pedir sua música</p>
-        </div>
+      <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight mb-4">
+        Psiu... aperta o <span class="text-yellow-400">OK</span> aí?
+      </h1>
+      <p class="text-zinc-400 text-lg md:text-xl mb-10 max-w-lg">
+        O palco tá pronto! Agora é só abrir a festa e soltar a voz com a galera.
+      </p>
 
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-sm">📋 Próximas na Fila</h3>
-            <span id="queue-count" class="text-xs px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 font-bold">0</span>
-          </div>
-          <ul id="queue-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></ul>
-        </div>
-      </aside>
+      <button onclick="goToTvQR()" class="btn-gold px-10 py-4 rounded-2xl text-xl font-extrabold transition cursor-pointer">
+        OK • Abrir o Karaokê
+      </button>
+
+      <button onclick="switchToMobile()" class="mt-10 text-xs text-zinc-500 hover:text-zinc-300 underline">
+        Tá no celular? Clique aqui para pedir música
+      </button>
     </section>
 
-    <!-- ================= TELA 2: CONTROLE (CELULAR / BUSCA AO DIGITAR) ================= -->
-    <section id="view-controle" class="hidden max-w-2xl mx-auto space-y-5">
-      <div class="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+    <!-- TELA TV 2: QR CODE (Aguardando alguém escanear e abrir a festa) -->
+    <section id="tv-screen-qr" class="hidden flex-1 flex flex-col items-center justify-center px-8 py-6">
+      <div class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+        <div class="flex flex-col items-center">
+          <div class="bg-white p-5 rounded-3xl shadow-2xl shadow-yellow-500/10">
+            <div id="tv-qr-big"></div>
+          </div>
+          <p class="mt-4 text-xs text-zinc-400 font-semibold tracking-wide uppercase">Escaneie com a câmera do celular</p>
+        </div>
+
+        <div class="text-center md:text-left space-y-5">
+          <div class="logo-slot"></div>
+          <h2 class="text-4xl md:text-5xl font-extrabold leading-tight">
+            Quem vai <span class="text-yellow-400">comandar</span> a festa?
+          </h2>
+          <p class="text-zinc-300 text-lg">
+            Aponte a câmera do celular para o QR Code ao lado e configure a festa.
+          </p>
+          <p class="text-sm text-zinc-500">
+            Assim que alguém abrir a festa pelo celular, a TV libera o palco automaticamente.
+          </p>
+          <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-xs text-yellow-300">
+            <span class="w-2 h-2 rounded-full bg-yellow-400 animate-ping"></span>
+            Aguardando conexão do celular...
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TELA TV 3: PALCO ATIVO (Player em tela cheia + QR no canto + Rodapé) -->
+    <section id="tv-screen-stage" class="hidden fixed inset-0 bg-black flex flex-col z-40">
+      <div class="relative flex-1 w-full bg-black">
+        <div id="player" class="w-full h-full"></div>
+
+        <!-- Tela de espera entre uma música e outra -->
+        <div id="tv-waiting-song" class="absolute inset-0 bg-[#070812] flex flex-col items-center justify-center text-center p-8">
+          <div class="logo-slot mb-6"></div>
+          <h2 id="tv-party-banner" class="text-3xl md:text-5xl font-extrabold mb-3">Palco Livre!</h2>
+          <p class="text-zinc-400 text-lg mb-6">Escolha a próxima música pelo celular.</p>
+          <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-yellow-400/10 border border-yellow-400/30 text-yellow-300 text-sm font-bold">
+            🎤 <span id="tv-queue-badge">0</span> músicas na fila
+          </div>
+        </div>
+
+        <!-- QR Code pequeno flutuante no canto superior direito -->
+        <div class="absolute top-5 right-5 bg-black/80 backdrop-blur-md border border-white/15 p-2.5 rounded-2xl text-center shadow-2xl">
+          <div id="tv-qr-small" class="bg-white p-1.5 rounded-xl inline-block"></div>
+          <p class="text-[11px] font-bold text-yellow-400 mt-1">Vem cantar!</p>
+        </div>
+      </div>
+
+      <!-- Rodapé da TV -->
+      <footer class="h-20 bg-[#0b0d1f] border-t border-yellow-400/20 px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          <span class="text-2xl">🎤</span>
+          <div class="min-w-0">
+            <p class="text-[10px] uppercase tracking-widest text-yellow-400 font-bold" id="tv-footer-party">Karaokê do Misa</p>
+            <h3 id="tv-footer-song" class="text-lg md:text-xl font-extrabold truncate">Aguardando cantor...</h3>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <span id="tv-footer-score" class="hidden px-3 py-1 rounded-full bg-yellow-400/15 text-yellow-300 text-sm font-extrabold">
+            ⭐ 0 pts
+          </span>
+          <button onclick="openAdminModal()" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-zinc-400">
+            Admin
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODO CELULAR / CONTROLE REMOTO                                            -->
+  <!-- ========================================================================= -->
+  <div id="mode-mobile" class="hidden min-h-screen flex flex-col max-w-md mx-auto w-full px-4 pt-6 pb-8">
+
+    <!-- Topo Mobile -->
+    <header class="flex items-center justify-between mb-6">
+      <div class="logo-slot"></div>
+      <div class="text-right">
+        <p id="mob-header-party" class="text-xs font-bold text-yellow-400 truncate max-w-[140px]">Nova Festa</p>
+        <p id="mob-header-user" class="text-[11px] text-zinc-400">Convidado</p>
+      </div>
+    </header>
+
+    <!-- TELA CELULAR 1: BORA ABRIR A FESTA -->
+    <section id="mob-screen-setup" class="space-y-5 flex-1 flex flex-col justify-between">
+      <div class="space-y-5">
         <div>
-          <h2 class="text-xl font-bold">Qual música você vai cantar? 🎤</h2>
-          <p class="text-xs text-zinc-400">Digite seu nome e comece a digitar a música — as opções aparecem sozinhas.</p>
+          <h2 class="text-2xl font-extrabold">Bora abrir a festa! 🎉</h2>
+          <p class="text-xs text-zinc-400 mt-1">Preencha os dados abaixo para liberar o palco na TV.</p>
         </div>
 
         <div>
-          <label class="block text-xs text-zinc-400 mb-1">Seu nome</label>
-          <input id="guest-name" type="text" placeholder="Ex: Misael"
-            class="w-full px-3 py-3 rounded-xl bg-black/50 border border-white/15 focus:border-fuchsia-500 focus:outline-none text-sm" />
+          <label class="block text-xs font-bold text-zinc-300 mb-1.5">Seu apelido</label>
+          <input id="setup-nickname" type="text" maxlength="16" placeholder="Ex: Misael"
+            class="w-full px-4 py-3.5 rounded-2xl bg-[#111326] border border-yellow-400/40 focus:border-yellow-400 focus:outline-none text-sm font-semibold" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1.5">Nome da festa</label>
+          <input id="setup-party" type="text" maxlength="30" placeholder="Ex: Karaokê do Misa em Maceió"
+            class="w-full px-4 py-3.5 rounded-2xl bg-[#111326] border border-white/15 focus:border-yellow-400 focus:outline-none text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-2">Como a galera reage?</label>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" id="opt-nota-sim" onclick="selectScoreMode(true)"
+              class="py-3.5 px-3 rounded-2xl border-2 border-yellow-400 bg-yellow-400/15 text-sm font-bold flex items-center justify-center gap-2 transition">
+              🏆 Com nota
+            </button>
+            <button type="button" id="opt-nota-nao" onclick="selectScoreMode(false)"
+              class="py-3.5 px-3 rounded-2xl border-2 border-white/10 bg-[#111326] text-sm font-bold text-zinc-400 flex items-center justify-center gap-2 transition">
+              🎤 Sem nota
+            </button>
+          </div>
+          <p class="text-[11px] text-zinc-500 mt-1.5">No modo "Com nota", os emojis da galera viram pontuação na TV.</p>
+        </div>
+      </div>
+
+      <button onclick="openParty()" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold mt-6">
+        Abrir a festa
+      </button>
+    </section>
+
+    <!-- TELA CELULAR 2: HUB DA FESTA -->
+    <section id="mob-screen-hub" class="hidden space-y-4 flex-1 flex flex-col justify-between">
+      <div class="space-y-4">
+        <div class="bg-[#111326] border border-yellow-400/20 rounded-2xl p-5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-yellow-400">Palco Livre</p>
+          <h3 class="text-xl font-extrabold mt-1">Festa aberta! Agora chama a galera 🎉</h3>
+          <p class="text-xs text-zinc-400 mt-1">Quem chegar pode escanear o QR Code da TV para participar.</p>
+        </div>
+
+        <div class="bg-[#111326] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-zinc-400">📋 Fila da Festa</h4>
+            <span id="mob-queue-count" class="text-xs px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 font-bold">0</span>
+          </div>
+          <ul id="mob-queue-list" class="space-y-2 text-xs max-h-48 overflow-y-auto"></ul>
+        </div>
+      </div>
+
+      <button onclick="showMobileScreen('search')" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold">
+        Escolher minha música
+      </button>
+    </section>
+
+    <!-- TELA CELULAR 3: BUSCA DE MÚSICAS (AO DIGITAR) -->
+    <section id="mob-screen-search" class="hidden space-y-4 flex-1">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-extrabold">Escolha sua música</h2>
+        <button onclick="showMobileScreen('hub')" class="text-xs text-zinc-400 hover:text-white underline">Voltar</button>
+      </div>
+
+      <input id="mob-search-input" type="text" placeholder="Digite o nome da música ou cantor..."
+        oninput="handleSearchTyping(this.value)"
+        class="w-full px-4 py-3.5 rounded-2xl bg-[#111326] border border-yellow-400/40 focus:border-yellow-400 focus:outline-none text-sm" />
+
+      <div id="mob-search-results" class="space-y-2.5 pb-6">
+        <p class="text-xs text-zinc-500 text-center py-8">Comece a digitar para ver as opções do YouTube...</p>
+      </div>
+    </section>
+
+    <!-- TELA CELULAR 4: CONTAGEM DE 10 SEGUNDOS -->
+    <section id="mob-screen-countdown" class="hidden flex-1 flex flex-col items-center justify-center text-center space-y-6 py-8">
+      <div class="text-6xl animate-bounce">🎤</div>
+      <div>
+        <p class="text-sm font-bold text-yellow-400 uppercase tracking-widest">É a sua vez!</p>
+        <h2 id="countdown-song-title" class="text-2xl font-extrabold mt-2 px-2 line-clamp-2">Música</h2>
+      </div>
+
+      <div id="countdown-number" class="text-8xl font-black text-yellow-400 tabular-nums drop-shadow-[0_0_25px_rgba(250,204,21,0.5)]">
+        10
+      </div>
+
+      <button onclick="startSongNow()" class="btn-gold w-full py-4 rounded-2xl text-lg font-extrabold">
+        Bora!
+      </button>
+      <button onclick="cancelCountdown()" class="text-xs text-zinc-400 underline">
+        Cancelar
+      </button>
+    </section>
+
+    <!-- TELA CELULAR 5: INTERAÇÃO COM A TV (EMOJIS, LIKE, PAUSAR, PULAR) -->
+    <section id="mob-screen-stage" class="hidden space-y-4 flex-1 flex flex-col justify-between">
+      <div class="space-y-4">
+        <div class="bg-[#111326] border border-yellow-400/40 rounded-2xl p-5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-yellow-400">Você no palco</p>
+          <h3 id="mob-stage-singer" class="text-xl font-extrabold mt-1">Solta a voz! 🎶</h3>
+          <p id="mob-stage-song" class="text-xs text-zinc-400 truncate mt-0.5">-</p>
+
+          <p class="text-[10px] uppercase tracking-wider text-zinc-400 font-bold mt-5 mb-2.5">Mande reações para a TV</p>
+          <div class="grid grid-cols-5 gap-2">
+            <button onclick="sendEmoji('🙈', 5)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">🙈</button>
+            <button onclick="sendEmoji('😂', 8)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">😂</button>
+            <button onclick="sendEmoji('👍', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">👍</button>
+            <button onclick="sendEmoji('👏', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">👏</button>
+            <button onclick="sendEmoji('❤️', 15)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">❤️</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mt-2">
+            <button onclick="sendEmoji('🔥', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-sm font-bold transition">🔥 Top!</button>
+            <button onclick="sendEmoji('⭐', 20)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-sm font-bold transition">⭐ Show!</button>
+            <button onclick="sendEmoji('🎉', 10)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-sm font-bold transition">🎉 Uhuu!</button>
+          </div>
+        </div>
+
+        <button onclick="showMobileScreen('search')" class="w-full py-3.5 rounded-2xl border-2 border-yellow-400/50 text-yellow-300 font-bold text-sm hover:bg-yellow-400/10 transition">
+          + Escolher mais uma música
+        </button>
+      </div>
+
+      <!-- Barra inferior de controle -->
+      <div class="bg-[#111326] border border-white/10 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[10px] uppercase text-zinc-500 font-bold">Controle da TV</p>
+          <p id="mob-bar-song" class="text-xs font-bold truncate">-</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="sendCommand('toggle_pause')" class="w-11 h-11 rounded-full bg-yellow-400 text-zinc-950 font-black text-base flex items-center justify-center shadow-lg">
+            ⏯
+          </button>
+          <button onclick="sendCommand('skip')" class="w-11 h-11 rounded-full bg-white/10 text-white font-black text-base flex items-center justify-center">
+            ⏭
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL ADMIN -->
+  <div id="admin-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+    <div class="bg-[#111326] border border-white/15 rounded-3xl p-6 max-w-2xl w-full max-h-[85vh] overflow-y-auto space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">🔒 Painel Administrativo</h3>
+        <button onclick="closeAdminModal()" class="text-zinc-400 hover:text-white text-xl">✕</button>
+      </div>
+
+      <div id="admin-login-box" class="space-y-3">
+        <input id="admin-pass-input" type="password" placeholder="Digite a senha (misa2026)"
+          class="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-sm" />
+        <button onclick="unlockAdmin()" class="btn-gold w-full py-3 rounded-xl font-bold text-sm">Entrar</button>
+      </div>
+
+      <div id="admin-content-box" class="hidden space-y-5">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-black/40 border border-white/10 rounded-2xl p-4">
+            <p class="text-xs text-zinc-400">Total de Acessos</p>
+            <p id="adm-stat-visitors" class="text-3xl font-black text-yellow-400">0</p>
+          </div>
+          <div class="bg-black/40 border border-white/10 rounded-2xl p-4">
+            <p class="text-xs text-zinc-400">Músicas na Fila</p>
+            <p id="adm-stat-queue" class="text-3xl font-black text-cyan-300">0</p>
+          </div>
         </div>
 
         <div class="flex gap-2">
-          <input id="search-input" type="text" placeholder="Digite o nome da música ou cantor..."
-            oninput="handleSearchTyping(this.value)"
-            onkeydown="if(event.key==='Enter') searchYouTube()"
-            class="flex-1 px-3 py-3 rounded-xl bg-black/50 border border-white/15 focus:border-fuchsia-500 focus:outline-none text-sm" />
-          <button onclick="searchYouTube()" class="px-4 py-3 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 font-bold text-sm whitespace-nowrap">
-            Buscar
-          </button>
+          <button onclick="resetParty()" class="flex-1 py-2.5 rounded-xl bg-red-600/80 hover:bg-red-500 text-xs font-bold">Encerrar Festa / Voltar QR</button>
         </div>
 
-        <div id="search-results" class="space-y-2 pt-2"></div>
-      </div>
-
-      <!-- Fila resumida no celular -->
-      <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="font-bold text-sm">📋 Fila atual na TV</h3>
-          <span id="mobile-queue-count" class="text-xs px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 font-bold">0</span>
-        </div>
-        <ul id="mobile-queue-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></ul>
-      </div>
-    </section>
-
-    <!-- ================= TELA 3: ÁREA ADMINISTRATIVA ================= -->
-    <section id="view-admin" class="hidden max-w-4xl mx-auto space-y-6">
-      <div id="admin-login" class="max-w-sm mx-auto bg-white/5 border border-white/10 rounded-2xl p-6 text-center space-y-4">
-        <span class="text-3xl">🔒</span>
-        <h2 class="text-lg font-bold">Acesso Administrativo</h2>
-        <input id="admin-pass" type="password" placeholder="Senha do Admin"
-          onkeydown="if(event.key==='Enter') loginAdmin()"
-          class="w-full px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-center" />
-        <button onclick="loginAdmin()" class="w-full py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 font-bold text-sm">Entrar</button>
-        <p class="text-[11px] text-zinc-500">Senha padrão no código: <code>misa2026</code></p>
-      </div>
-
-      <div id="admin-panel" class="hidden space-y-6">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
-            <p class="text-xs text-zinc-400">Total de Acessos</p>
-            <h3 id="stat-visitors" class="text-3xl font-black text-cyan-300 mt-1">0</h3>
-          </div>
-          <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
-            <p class="text-xs text-zinc-400">Músicas na Fila</p>
-            <h3 id="stat-queue" class="text-3xl font-black text-fuchsia-400 mt-1">0</h3>
-          </div>
-          <div class="bg-white/5 border border-white/10 rounded-2xl p-4 flex flex-col justify-between">
-            <p class="text-xs text-zinc-400 mb-2">Ações Rápidas</p>
-            <button onclick="clearQueue()" class="w-full py-2 rounded-lg bg-red-600/80 hover:bg-red-500 text-xs font-bold">Limpar Fila</button>
-          </div>
-        </div>
-
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-5">
-          <h3 class="font-bold text-base mb-3">👥 Quem entrou na plataforma</h3>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="text-zinc-400 border-b border-white/10">
-                <tr>
-                  <th class="pb-2">Nome / Dispositivo</th>
-                  <th class="pb-2">Horário de Entrada</th>
-                  <th class="pb-2 text-right">Ação</th>
-                </tr>
-              </thead>
-              <tbody id="visitors-table" class="divide-y divide-white/5"></tbody>
-            </table>
-          </div>
+        <div>
+          <h4 class="text-xs font-bold uppercase text-zinc-400 mb-2">Quem entrou</h4>
+          <ul id="adm-visitors-list" class="space-y-1.5 text-xs"></ul>
         </div>
       </div>
-    </section>
+    </div>
+  </div>
 
-  </main>
-
-  <!-- Script global da API do YouTube (fora do module para carregar sempre!) -->
+  <!-- YouTube Player API Global -->
   <script>
     window.ytPlayer = null;
     window.isPlayerReady = false;
+    window.isPaused = false;
 
     function onYouTubeIframeAPIReady() {
       window.ytPlayer = new YT.Player('player', {
@@ -177,15 +391,10 @@
           origin: window.location.origin
         },
         events: {
-          onReady: () => {
-            window.isPlayerReady = true;
-            if (typeof window.onKaraokeReady === 'function') {
-              window.onKaraokeReady();
-            }
-          },
+          onReady: () => { window.isPlayerReady = true; },
           onStateChange: (e) => {
-            if (e.data === YT.PlayerState.ENDED && typeof window.playNext === 'function') {
-              window.playNext();
+            if (e.data === YT.PlayerState.ENDED && typeof window.playNextFromQueue === 'function') {
+              window.playNextFromQueue();
             }
           }
         }
@@ -194,11 +403,10 @@
   </script>
   <script src="https://www.youtube.com/iframe_api"></script>
 
-  <!-- Firebase & Lógica do App -->
+  <!-- Firebase + Lógica Completa -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, serverTimestamp, getDocs }
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, setDoc, serverTimestamp, getDocs, updateDoc, increment }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const YOUTUBE_API_KEY = "AIzaSyA8xLv7OKYDnF0-gliJmvI1m_3zB6uP8i4";
@@ -215,212 +423,297 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    getAnalytics(app);
     const db = getFirestore(app);
 
-    let currentSong = null;
-    let queueData = [];
+    // Preenche todos os logos
+    const logoHTML = document.getElementById('logo-template').innerHTML;
+    document.querySelectorAll('.logo-slot').forEach(el => el.innerHTML = logoHTML);
+
+    // Detecta se é modo celular (pelo QR Code) ou TV
+    const params = new URLSearchParams(window.location.search);
+    const isMobileMode = params.get('modo') === 'controle';
+
+    if (isMobileMode) {
+      document.getElementById('mode-mobile').classList.remove('hidden');
+    } else {
+      document.getElementById('mode-tv').classList.remove('hidden');
+      const qrUrl = window.location.origin + window.location.pathname + '?modo=controle';
+      new QRCode(document.getElementById('tv-qr-big'), { text: qrUrl, width: 220, height: 220 });
+      new QRCode(document.getElementById('tv-qr-small'), { text: qrUrl, width: 88, height: 88 });
+    }
+
+    // Estado local
+    let scoreMode = true;
     let searchTimeout = null;
+    let countdownTimer = null;
+    let pendingSong = null;
+    let lastCommandTs = 0;
+    let lastEmojiTs = 0;
+    let currentPlayingId = null;
 
-    // Preenche o nome salvo anteriormente no celular
-    const savedGuest = localStorage.getItem('misa_guest_name');
-    if (savedGuest) document.getElementById('guest-name').value = savedGuest;
+    // Recupera apelido salvo
+    const savedNick = localStorage.getItem('misa_nick') || '';
+    if (savedNick) document.getElementById('setup-nickname').value = savedNick;
 
-    // Navegação entre abas
-    window.switchTab = (tab) => {
-      ['tv', 'controle', 'admin'].forEach(t => {
-        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-        document.getElementById(`tab-${t}`).className = t === tab
-          ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-fuchsia-600 text-white'
-          : 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-zinc-300 hover:bg-white/10';
+    // ================= FUNÇÕES TV =================
+    window.goToTvQR = () => {
+      document.getElementById('tv-screen-splash').classList.add('hidden');
+      document.getElementById('tv-screen-qr').classList.remove('hidden');
+    };
+
+    window.switchToMobile = () => {
+      window.location.href = window.location.origin + window.location.pathname + '?modo=controle';
+    };
+
+    // ================= FUNÇÕES CELULAR =================
+    window.selectScoreMode = (val) => {
+      scoreMode = val;
+      document.getElementById('opt-nota-sim').className = val
+        ? 'py-3.5 px-3 rounded-2xl border-2 border-yellow-400 bg-yellow-400/15 text-sm font-bold flex items-center justify-center gap-2 transition'
+        : 'py-3.5 px-3 rounded-2xl border-2 border-white/10 bg-[#111326] text-sm font-bold text-zinc-400 flex items-center justify-center gap-2 transition';
+      document.getElementById('opt-nota-nao').className = !val
+        ? 'py-3.5 px-3 rounded-2xl border-2 border-yellow-400 bg-yellow-400/15 text-sm font-bold flex items-center justify-center gap-2 transition'
+        : 'py-3.5 px-3 rounded-2xl border-2 border-white/10 bg-[#111326] text-sm font-bold text-zinc-400 flex items-center justify-center gap-2 transition';
+    };
+
+    window.showMobileScreen = (screen) => {
+      ['setup', 'hub', 'search', 'countdown', 'stage'].forEach(s => {
+        document.getElementById(`mob-screen-${s}`).classList.toggle('hidden', s !== screen);
       });
     };
 
-    // Detecta se abriu pelo QR Code (?modo=controle)
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('modo') === 'controle') {
-      window.switchTab('controle');
-      document.getElementById('header-subtitle').textContent = 'Modo Controle Remoto';
-      // Esconde as abas de TV/Admin para o convidado focar só em pedir música
-      document.getElementById('main-nav').classList.add('hidden');
-    }
+    window.openParty = async () => {
+      const nick = document.getElementById('setup-nickname').value.trim();
+      const party = document.getElementById('setup-party').value.trim() || 'Festa do Misa';
+      if (!nick) { alert('Digite seu apelido!'); return; }
 
-    // QR Code apontando direto para o modo controle
-    const controleUrl = window.location.origin + window.location.pathname + '?modo=controle';
-    new QRCode(document.getElementById('tv-qrcode'), { text: controleUrl, width: 130, height: 130 });
+      localStorage.setItem('misa_nick', nick);
+      document.getElementById('mob-header-user').textContent = nick;
+      document.getElementById('mob-header-party').textContent = party;
 
-    // Quando o player do YouTube terminar de carregar
-    window.onKaraokeReady = () => {
-      if (!currentSong && queueData.length > 0 && params.get('modo') !== 'controle') {
-        window.playNext();
-      } else {
-        updateEmptyState();
-      }
+      // Atualiza o estado da festa no Firestore (faz a TV sair do QR automaticamente!)
+      await setDoc(doc(db, "state", "party"), {
+        status: "active",
+        name: party,
+        host: nick,
+        withScore: scoreMode,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      await addDoc(collection(db, "visitors"), {
+        name: nick,
+        party,
+        createdAt: serverTimestamp()
+      });
+
+      window.showMobileScreen('hub');
     };
 
-    // Registra a visita automaticamente
-    async function registerVisit(customName = null) {
-      const name = customName || localStorage.getItem('misa_guest_name') || 'Visitante (Sem nome)';
-      const sessionKey = 'misa_visited_today';
-      if (!sessionStorage.getItem(sessionKey) || customName) {
-        try {
-          await addDoc(collection(db, "visitors"), {
-            name,
-            device: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Celular' : 'PC / TV',
-            createdAt: serverTimestamp()
-          });
-          sessionStorage.setItem(sessionKey, 'true');
-        } catch (err) {
-          console.error("Erro ao registrar visita:", err);
-        }
-      }
-    }
-    registerVisit();
-
-    // Escuta a fila em tempo real
-    onSnapshot(query(collection(db, "queue"), orderBy("createdAt", "asc")), (snapshot) => {
-      queueData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      renderQueue();
-      document.getElementById('stat-queue').textContent = queueData.length;
-
-      // Se estiver na tela da TV e não tiver nada tocando, já inicia a primeira música!
-      if (!currentSong && queueData.length > 0 && window.isPlayerReady && params.get('modo') !== 'controle') {
-        window.playNext();
-      }
-    });
-
-    // Escuta os visitantes em tempo real (Admin)
-    onSnapshot(query(collection(db, "visitors"), orderBy("createdAt", "desc")), (snapshot) => {
-      const visitors = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      document.getElementById('stat-visitors').textContent = visitors.length;
-      document.getElementById('visitors-table').innerHTML = visitors.map(v => `
-        <tr>
-          <td class="py-2.5 font-medium">${v.name} <span class="text-zinc-500">(${v.device || '-'})</span></td>
-          <td class="py-2.5 text-zinc-400">${v.createdAt ? v.createdAt.toDate().toLocaleString('pt-BR') : 'Agora'}</td>
-          <td class="py-2.5 text-right">
-            <button onclick="removeVisitor('${v.id}')" class="text-red-400 hover:underline">Remover</button>
-          </td>
-        </tr>
-      `).join('');
-    });
-
-    // Busca automática enquanto a pessoa digita (debounce 450ms)
-    window.handleSearchTyping = (value) => {
+    // Busca ao digitar no YouTube
+    window.handleSearchTyping = (val) => {
       clearTimeout(searchTimeout);
-      if (value.trim().length < 3) {
-        document.getElementById('search-results').innerHTML = '';
+      if (val.trim().length < 3) {
+        document.getElementById('mob-search-results').innerHTML =
+          `<p class="text-xs text-zinc-500 text-center py-8">Continue digitando...</p>`;
         return;
       }
-      searchTimeout = setTimeout(() => {
-        window.searchYouTube();
-      }, 450);
+      searchTimeout = setTimeout(() => searchYouTube(val.trim()), 450);
     };
 
-    window.searchYouTube = async () => {
-      const term = document.getElementById('search-input').value.trim();
-      if (!term) return;
-      const resultsDiv = document.getElementById('search-results');
-      resultsDiv.innerHTML = `<p class="text-xs text-zinc-400 text-center py-4">Buscando sugestões...</p>`;
-
+    async function searchYouTube(term) {
+      const div = document.getElementById('mob-search-results');
+      div.innerHTML = `<p class="text-xs text-yellow-400 text-center py-6">Buscando músicas...</p>`;
       try {
         const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&q=${encodeURIComponent(term + ' karaoke')}&key=${YOUTUBE_API_KEY}`);
         const data = await res.json();
-
-        if (!data.items || data.items.length === 0) {
-          resultsDiv.innerHTML = `<p class="text-xs text-red-400 text-center py-4">Nenhum vídeo encontrado.</p>`;
+        if (!data.items || !data.items.length) {
+          div.innerHTML = `<p class="text-xs text-zinc-400 text-center py-6">Nada encontrado.</p>`;
           return;
         }
-
-        resultsDiv.innerHTML = data.items.map(item => `
-          <div class="flex items-center gap-3 bg-black/40 border border-white/10 rounded-xl p-2.5">
-            <img src="${item.snippet.thumbnails.default.url}" class="w-20 h-14 object-cover rounded-lg" />
+        div.innerHTML = data.items.map(item => `
+          <div class="flex items-center gap-3 bg-[#111326] border border-white/10 rounded-2xl p-2.5">
+            <img src="${item.snippet.thumbnails.default.url}" class="w-16 h-12 rounded-xl object-cover shrink-0" />
             <div class="flex-1 min-w-0">
               <p class="text-xs font-bold line-clamp-2">${item.snippet.title}</p>
-              <p class="text-[11px] text-zinc-400 truncate">${item.snippet.channelTitle}</p>
+              <p class="text-[10px] text-zinc-400 truncate">${item.snippet.channelTitle}</p>
             </div>
-            <button onclick="addToQueue('${item.id.videoId}', \`${item.snippet.title.replace(/`/g, '').replace(/"/g, '&quot;')}\`)"
-              class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold whitespace-nowrap">
-              + Fila
+            <button onclick="selectSong('${item.id.videoId}', \`${item.snippet.title.replace(/`/g, '').replace(/"/g, '&quot;')}\`)"
+              class="px-3 py-2 rounded-full border border-yellow-400 text-yellow-400 text-[11px] font-extrabold whitespace-nowrap hover:bg-yellow-400 hover:text-zinc-950 transition">
+              Quero essa
             </button>
           </div>
         `).join('');
       } catch (err) {
-        resultsDiv.innerHTML = `<p class="text-xs text-red-400 text-center py-4">Erro ao buscar no YouTube.</p>`;
+        div.innerHTML = `<p class="text-xs text-red-400 text-center py-6">Erro ao buscar no YouTube.</p>`;
       }
+    }
+
+    // Seleciona a música -> abre contagem de 10 segundos antes de jogar na TV!
+    window.selectSong = (videoId, title) => {
+      const singer = localStorage.getItem('misa_nick') || 'Anônimo';
+      pendingSong = { videoId, title, singer };
+      document.getElementById('countdown-song-title').textContent = title;
+
+      let timeLeft = 10;
+      document.getElementById('countdown-number').textContent = timeLeft;
+      window.showMobileScreen('countdown');
+
+      clearInterval(countdownTimer);
+      countdownTimer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('countdown-number').textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(countdownTimer);
+          window.startSongNow();
+        }
+      }, 1000);
     };
 
-    window.addToQueue = async (videoId, title) => {
-      const singer = document.getElementById('guest-name').value.trim() || 'Anônimo';
-      localStorage.setItem('misa_guest_name', singer);
-      await addDoc(collection(db, "queue"), {
-        videoId, title, singer, createdAt: serverTimestamp()
+    window.cancelCountdown = () => {
+      clearInterval(countdownTimer);
+      pendingSong = null;
+      window.showMobileScreen('search');
+    };
+
+    // Quando termina os 10s (ou clica em "Bora!"), aí sim abre a música na TV!
+    window.startSongNow = async () => {
+      clearInterval(countdownTimer);
+      if (!pendingSong) return;
+
+      const song = pendingSong;
+      pendingSong = null;
+
+      await setDoc(doc(db, "state", "nowPlaying"), {
+        videoId: song.videoId,
+        title: song.title,
+        singer: song.singer,
+        score: 0,
+        startedAt: Date.now()
       });
-      await registerVisit(singer);
-      alert(`✅ "${title}" adicionada na fila para ${singer}!`);
+
+      document.getElementById('mob-stage-singer').textContent = `Solta a voz, ${song.singer}! 🎶`;
+      document.getElementById('mob-stage-song').textContent = song.title;
+      document.getElementById('mob-bar-song').textContent = song.title;
+      window.showMobileScreen('stage');
     };
 
-    window.playNext = async () => {
-      if (queueData.length === 0) {
-        currentSong = null;
-        if (window.ytPlayer && window.isPlayerReady) window.ytPlayer.stopVideo();
-        updateEmptyState();
-        return;
-      }
-      currentSong = queueData[0];
-      await deleteDoc(doc(db, "queue", currentSong.id));
-      updateEmptyState();
-      if (window.ytPlayer && window.isPlayerReady) {
-        window.ytPlayer.loadVideoById(currentSong.videoId);
-      }
+    window.sendEmoji = async (emoji, points) => {
+      await setDoc(doc(db, "state", "reaction"), {
+        emoji,
+        points,
+        ts: Date.now()
+      });
+      await updateDoc(doc(db, "state", "nowPlaying"), {
+        score: increment(points)
+      }).catch(() => {});
     };
 
-    window.removeSong = async (id) => deleteDoc(doc(db, "queue", id));
-    window.removeVisitor = async (id) => deleteDoc(doc(db, "visitors", id));
-    window.clearQueue = async () => {
-      const snap = await getDocs(collection(db, "queue"));
-      snap.forEach(d => deleteDoc(doc(db, "queue", d.id)));
+    window.sendCommand = async (type) => {
+      await setDoc(doc(db, "state", "command"), {
+        type,
+        ts: Date.now()
+      });
     };
 
-    function updateEmptyState() {
-      const empty = document.getElementById('empty-state');
-      if (!currentSong) {
-        empty.classList.remove('hidden');
-        document.getElementById('now-playing-title').textContent = 'Nenhuma música';
-        document.getElementById('now-playing-singer').textContent = 'Aguardando próximo cantor...';
-      } else {
-        empty.classList.add('hidden');
-        document.getElementById('now-playing-title').textContent = currentSong.title;
-        document.getElementById('now-playing-singer').textContent = `Cantor(a): ${currentSong.singer}`;
+    // ================= SINCRONIZAÇÃO EM TEMPO REAL =================
+
+    // 1. Estado da Festa (faz a TV sair do QR automaticamente quando alguém abre a festa)
+    onSnapshot(doc(db, "state", "party"), (snap) => {
+      if (!snap.exists()) return;
+      const party = snap.data();
+
+      if (!isMobileMode && party.status === "active") {
+        document.getElementById('tv-screen-splash').classList.add('hidden');
+        document.getElementById('tv-screen-qr').classList.add('hidden');
+        document.getElementById('tv-screen-stage').classList.remove('hidden');
+        document.getElementById('tv-party-banner').textContent = party.name || 'Palco Livre!';
+        document.getElementById('tv-footer-party').textContent = party.name || 'Karaokê do Misa';
+        document.getElementById('tv-footer-score').classList.toggle('hidden', !party.withScore);
       }
-    }
+    });
 
-    function renderQueue() {
-      document.getElementById('queue-count').textContent = queueData.length;
-      document.getElementById('mobile-queue-count').textContent = queueData.length;
+    // 2. Música tocando agora na TV
+    onSnapshot(doc(db, "state", "nowPlaying"), (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data();
 
-      const html = queueData.length === 0
-        ? `<li class="text-xs text-zinc-500 text-center py-4">A fila está vazia.</li>`
-        : queueData.map((s, i) => `
-          <li class="flex items-center justify-between gap-2 bg-black/40 border border-white/10 rounded-xl p-2.5">
-            <div class="min-w-0">
-              <p class="text-xs font-semibold truncate">${i + 1}. ${s.title}</p>
-              <p class="text-[11px] text-fuchsia-300 truncate">🎤 ${s.singer}</p>
-            </div>
-            <button onclick="removeSong('${s.id}')" class="text-zinc-500 hover:text-red-400 text-xs px-1.5">✕</button>
-          </li>
-        `).join('');
+      if (!isMobileMode) {
+        if (data.videoId) {
+          document.getElementById('tv-waiting-song').classList.add('hidden');
+          document.getElementById('tv-footer-song').textContent = `${data.singer} — ${data.title}`;
+          document.getElementById('tv-footer-score').textContent = `⭐ ${data.score || 0} pts`;
 
-      document.getElementById('queue-list').innerHTML = html;
-      document.getElementById('mobile-queue-list').innerHTML = html;
-    }
+          if (currentPlayingId !== data.startedAt && window.ytPlayer && window.isPlayerReady) {
+            currentPlayingId = data.startedAt;
+            window.ytPlayer.loadVideoById(data.videoId);
+          }
+        } else {
+          document.getElementById('tv-waiting-song').classList.remove('hidden');
+          document.getElementById('tv-footer-song').textContent = 'Aguardando próximo cantor...';
+        }
+      }
+    });
 
-    window.loginAdmin = () => {
-      if (document.getElementById('admin-pass').value === ADMIN_PASSWORD) {
-        document.getElementById('admin-login').classList.add('hidden');
-        document.getElementById('admin-panel').classList.remove('hidden');
+    // 3. Reações (emojis voando na TV)
+    onSnapshot(doc(db, "state", "reaction"), (snap) => {
+      if (!snap.exists() || isMobileMode) return;
+      const data = snap.data();
+      if (data.ts && data.ts > lastEmojiTs) {
+        lastEmojiTs = data.ts;
+        const el = document.createElement('div');
+        el.className = 'emoji-float';
+        el.textContent = data.emoji;
+        el.style.left = (15 + Math.random() * 70) + '%';
+        document.getElementById('emoji-stage').appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      }
+    });
+
+    // 4. Comandos remotos (Play/Pause e Pular)
+    onSnapshot(doc(db, "state", "command"), (snap) => {
+      if (!snap.exists() || isMobileMode) return;
+      const data = snap.data();
+      if (data.ts && data.ts > lastCommandTs && window.ytPlayer && window.isPlayerReady) {
+        lastCommandTs = data.ts;
+        if (data.type === 'toggle_pause') {
+          const state = window.ytPlayer.getPlayerState();
+          if (state === 1) window.ytPlayer.pauseVideo();
+          else window.ytPlayer.playVideo();
+        } else if (data.type === 'skip') {
+          window.ytPlayer.stopVideo();
+          document.getElementById('tv-waiting-song').classList.remove('hidden');
+          document.getElementById('tv-footer-song').textContent = 'Aguardando próximo cantor...';
+        }
+      }
+    });
+
+    // 5. Visitantes (Admin)
+    onSnapshot(query(collection(db, "visitors"), orderBy("createdAt", "desc")), (snap) => {
+      document.getElementById('adm-stat-visitors').textContent = snap.size;
+      document.getElementById('adm-visitors-list').innerHTML = snap.docs.map(d => {
+        const v = d.data();
+        return `<li class="flex justify-between py-1.5 border-b border-white/5">
+          <span class="font-bold">${v.name} <span class="text-zinc-500 font-normal">(${v.party || '-'})</span></span>
+          <span class="text-zinc-400">${v.createdAt ? v.createdAt.toDate().toLocaleTimeString('pt-BR') : 'Agora'}</span>
+        </li>`;
+      }).join('');
+    });
+
+    // ================= ADMIN =================
+    window.openAdminModal = () => document.getElementById('admin-modal').classList.remove('hidden');
+    window.closeAdminModal = () => document.getElementById('admin-modal').classList.add('hidden');
+    window.unlockAdmin = () => {
+      if (document.getElementById('admin-pass-input').value === ADMIN_PASSWORD) {
+        document.getElementById('admin-login-box').classList.add('hidden');
+        document.getElementById('admin-content-box').classList.remove('hidden');
       } else {
         alert('Senha incorreta!');
       }
+    };
+    window.resetParty = async () => {
+      await setDoc(doc(db, "state", "party"), { status: "waiting" }, { merge: true });
+      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null }, { merge: true });
+      window.location.reload();
     };
   </script>
 </body>
