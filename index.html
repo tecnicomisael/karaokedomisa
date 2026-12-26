@@ -226,6 +226,12 @@
       </div>
     </header>
 
+    <!-- AVISO DE FESTA ENCERRADA PELO ADMIN -->
+    <div id="mob-ended-banner" class="hidden festive-card rounded-2xl p-4 mb-4 border-2 border-red-500/50 bg-red-500/15 text-center">
+      <p class="text-xs font-extrabold text-red-300">🛑 A festa anterior foi encerrada pelo administrador.</p>
+      <p class="text-[11px] text-amber-100/80 mt-0.5">Você pode abrir uma nova festa abaixo!</p>
+    </div>
+
     <!-- CELULAR 1: ABRIR A FESTA (HOST) -->
     <section id="mob-screen-setup" class="space-y-5 flex-1 flex flex-col justify-between">
       <div class="space-y-5">
@@ -589,7 +595,7 @@
     let lastEmojiTs = 0;
     let currentPlayingId = null;
     let currentSongActive = null;
-    let activePartyId = urlPartyId || null;
+    let activePartyId = urlPartyId || localStorage.getItem('misa_party_id') || null;
     let activePartyName = 'Festa de Fim de Ano';
     let currentPartyDocData = null;
     let queueData = [];
@@ -631,7 +637,6 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
-    // Timeout helper para impedir que qualquer Promise fique travada para sempre
     function withTimeout(promise, ms = 4000) {
       return Promise.race([
         promise,
@@ -639,22 +644,80 @@
       ]);
     }
 
-    // Botão "Quero essa" — nunca trava em "Aguarde..."
+    function resetLocalDeviceState(showEndedNotice = false) {
+      localStorage.removeItem('misa_party_id');
+      activePartyId = null;
+      currentSongActive = null;
+      currentPlayingId = null;
+      qrSmallGeneratedFor = null;
+      clearInterval(countdownTimer);
+      pendingSong = null;
+
+      if (!mode) {
+        if (window.ytPlayer && window.isPlayerReady) {
+          try { window.ytPlayer.stopVideo(); } catch (e) {}
+        }
+        document.getElementById('tv-screen-stage').classList.add('hidden');
+        document.getElementById('tv-screen-ranking').classList.add('hidden');
+        document.getElementById('tv-screen-qr').classList.add('hidden');
+        document.getElementById('tv-screen-splash').classList.remove('hidden');
+      } else if (mode === 'controle') {
+        const banner = document.getElementById('mob-ended-banner');
+        if (banner) banner.classList.toggle('hidden', !showEndedNotice);
+        document.getElementById('mob-header-party').textContent = 'Nova Festa';
+        showMobileScreen('setup');
+      }
+    }
+
+    // Botão "Quero essa" — instantâneo quando o palco está livre, timeout seguro quando vai para fila
     window.handleSelectSongClick = async (btn) => {
       if (!btn) return;
       const videoId = btn.getAttribute('data-video-id');
       const title = btn.getAttribute('data-title') || 'Música';
       if (!videoId) return;
 
+      const singer = localStorage.getItem('misa_nick') || 'Anônimo';
+      const guestTotal = countGuestSongsInParty(singer);
+      if (guestTotal >= MAX_SONGS_PER_GUEST) {
+        alert(`⚠️ Limite atingido! Cada convidado pode escolher no máximo ${MAX_SONGS_PER_GUEST} músicas por festa.`);
+        return;
+      }
+
+      // Palco livre -> abre a contagem imediatamente sem esperar Firebase!
+      if (!currentSongActive || !currentSongActive.videoId) {
+        pendingSong = { videoId, title, singer };
+        document.getElementById('countdown-song-title').textContent = title;
+        let t = 10;
+        document.getElementById('countdown-number').textContent = t;
+        showMobileScreen('countdown');
+        clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+          t--;
+          document.getElementById('countdown-number').textContent = t;
+          if (t <= 0) { clearInterval(countdownTimer); window.startSongNow(); }
+        }, 1000);
+        return;
+      }
+
+      // Palco ocupado -> envia para fila com timeout de 4s
       const originalText = 'Quero essa';
       btn.disabled = true;
-      btn.textContent = 'Aguarde...';
+      btn.textContent = 'Enviando...';
 
       try {
-        await window.selectSong(videoId, title);
+        await withTimeout(addDoc(collection(db, "queue"), {
+          videoId,
+          title,
+          singer,
+          partyId: activePartyId || 'default',
+          createdAt: serverTimestamp()
+        }), 4000);
+        document.getElementById('mob-search-input').value = '';
+        alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})`);
+        showMobileScreen('stage');
       } catch (err) {
-        console.error('Erro em handleSelectSongClick:', err);
-        alert('Não foi possível escolher a música agora. Verifique sua conexão e tente novamente.');
+        console.error('Erro ao adicionar na fila:', err);
+        alert('Erro ou demora ao adicionar música na fila. Tente novamente.');
       } finally {
         btn.disabled = false;
         btn.textContent = originalText;
@@ -894,9 +957,12 @@
       const newPartyId = 'festa_' + Date.now();
       activePartyId = newPartyId;
       activePartyName = party;
+      currentSongActive = null;
 
       localStorage.setItem('misa_nick', nick);
       localStorage.setItem('misa_party_id', newPartyId);
+      const banner = document.getElementById('mob-ended-banner');
+      if (banner) banner.classList.add('hidden');
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = party;
 
@@ -912,10 +978,11 @@
           name: party,
           host: nick,
           withScore: scoreMode,
+          lastEndedPartyId: null,
           updatedAt: serverTimestamp()
         });
 
-        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
+        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, title: null, singer: null, score: 0, startedAt: null });
         await addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() });
 
         await setDoc(doc(db, "parties", newPartyId, "participants", slugify(nick)), {
@@ -942,6 +1009,8 @@
       activePartyId = pId;
       localStorage.setItem('misa_party_id', pId);
 
+      const banner = document.getElementById('mob-ended-banner');
+      if (banner) banner.classList.add('hidden');
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = activePartyName;
 
@@ -1008,48 +1077,6 @@
         div.innerHTML = `<p class="text-xs text-red-400 text-center py-6">Erro ao buscar.</p>`;
       }
     }
-
-    window.selectSong = async (videoId, title) => {
-      const singer = localStorage.getItem('misa_nick') || 'Anônimo';
-
-      const guestTotal = countGuestSongsInParty(singer);
-      if (guestTotal >= MAX_SONGS_PER_GUEST) {
-        alert(`⚠️ Limite atingido! Cada convidado pode escolher no máximo ${MAX_SONGS_PER_GUEST} músicas por festa.`);
-        return;
-      }
-
-      if (currentSongActive && currentSongActive.videoId) {
-        try {
-          await withTimeout(addDoc(collection(db, "queue"), {
-            videoId,
-            title,
-            singer,
-            partyId: activePartyId || 'default',
-            createdAt: serverTimestamp()
-          }), 4000);
-          document.getElementById('mob-search-input').value = '';
-          alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})`);
-          showMobileScreen('stage');
-        } catch (err) {
-          console.error(err);
-          alert('Erro ou demora ao adicionar música na fila. Tente novamente.');
-        }
-        return;
-      }
-
-      // Palco livre -> abre contagem imediatamente
-      pendingSong = { videoId, title, singer };
-      document.getElementById('countdown-song-title').textContent = title;
-      let t = 10;
-      document.getElementById('countdown-number').textContent = t;
-      showMobileScreen('countdown');
-      clearInterval(countdownTimer);
-      countdownTimer = setInterval(() => {
-        t--;
-        document.getElementById('countdown-number').textContent = t;
-        if (t <= 0) { clearInterval(countdownTimer); window.startSongNow(); }
-      }, 1000);
-    };
 
     window.cancelCountdown = () => {
       clearInterval(countdownTimer);
@@ -1182,18 +1209,18 @@
       }
     }
 
-    // CORRIGIDO: encerra IMEDIATAMENTE a festa e limpa fila/participantes/cache em paralelo sem travar
+    // Encerra a festa SELECIONADA na TV e em TODOS os dispositivos conectados
     window.endPartyAndClearAll = async (targetPartyId) => {
       const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId;
-      if (!confirm('Tem certeza que deseja encerrar esta festa?\nIsso vai encerrar na TV e celulares, apagar a fila/participantes da festa e limpar o cache.')) return;
+      if (!confirm('Tem certeza que deseja encerrar esta festa?\nEla será encerrada na TV e em todos os celulares conectados, e os dados/cache dela serão apagados.')) return;
 
-      // 1. Atualiza o status da festa PRIMEIRO para encerrar imediatamente em todos os dispositivos
       try {
         await setDoc(doc(db, "state", "party"), {
           status: "waiting",
           partyId: null,
           name: null,
           host: null,
+          lastEndedPartyId: pId || 'all',
           endedAt: Date.now(),
           updatedAt: serverTimestamp()
         });
@@ -1206,7 +1233,7 @@
         return;
       }
 
-      // 2. Apaga fila e participantes em segundo plano (allSettled nunca trava)
+      // Apaga fila e participantes da festa encerrada em paralelo
       try {
         const qSnap = await getDocs(collection(db, "queue"));
         await Promise.allSettled(qSnap.docs.map(d => deleteDoc(doc(db, "queue", d.id))));
@@ -1219,7 +1246,6 @@
         console.warn('Aviso ao limpar subcoleções:', err);
       }
 
-      // 3. Limpa cache local do Admin
       localStorage.removeItem('misa_party_id');
       if (window.caches) {
         try {
@@ -1230,7 +1256,7 @@
 
       currentPartyDocData = { status: 'waiting', partyId: null };
       renderAdminActiveParties(currentPartyDocData);
-      alert('✅ Festa encerrada! Fila, participantes e cache foram limpos.');
+      alert('✅ Festa encerrada na TV e nos celulares conectados! Cache e dados limpos.');
     };
 
     // ================= LISTENERS EM TEMPO REAL =================
@@ -1291,18 +1317,14 @@
         renderAdminActiveParties(p);
       }
 
-      if (p.status === 'waiting' && p.endedAt) {
-        localStorage.removeItem('misa_party_id');
-        qrSmallGeneratedFor = null;
-        if (!mode) {
-          if (window.ytPlayer && window.isPlayerReady) window.ytPlayer.stopVideo();
-          document.getElementById('tv-screen-stage').classList.add('hidden');
-          document.getElementById('tv-screen-ranking').classList.add('hidden');
-          document.getElementById('tv-screen-qr').classList.add('hidden');
-          document.getElementById('tv-screen-splash').classList.remove('hidden');
-        } else if (mode === 'controle') {
-          showMobileScreen('setup');
-        }
+      // Se a festa foi encerrada pelo Admin -> encerra na TV e em TODOS os celulares conectados àquela festa
+      const partyEndedByAdmin = p.status === 'waiting' && p.endedAt;
+      const isThisPartyEnded = p.lastEndedPartyId && activePartyId && (p.lastEndedPartyId === activePartyId || p.lastEndedPartyId === 'all');
+
+      if (partyEndedByAdmin || isThisPartyEnded) {
+        resetLocalDeviceState(true);
+        document.getElementById('adm-stat-party').textContent = 'Aguardando';
+        return;
       }
 
       activePartyName = p.name || 'Festa de Fim de Ano';
