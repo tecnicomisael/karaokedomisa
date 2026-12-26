@@ -139,6 +139,7 @@
             <div id="tv-qr-big"></div>
           </div>
           <p class="mt-4 text-xs text-amber-200 font-bold tracking-wide uppercase">📱 Aponte a câmera do celular</p>
+          <p class="mt-1 text-[11px] text-zinc-400">Sala desta TV: <strong id="tv-room-badge" class="text-yellow-300">-</strong></p>
         </div>
         <div class="text-center md:text-left space-y-5">
           <div class="logo-slot"></div>
@@ -453,12 +454,11 @@
           <div class="logo-slot"></div>
           <div>
             <h2 class="text-xl font-extrabold">Dashboard • Karaokê do Misa</h2>
-            <p class="text-xs text-amber-200">Gerenciamento de festas ativas e histórico</p>
+            <p class="text-xs text-amber-200">Gerenciamento Multi-Sala em tempo real</p>
           </div>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="showPodiumOnTV()" class="btn-gold px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer">🏆 Mostrar Pódio na TV</button>
-          <button type="button" onclick="endPartyAndClearAll()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-extrabold cursor-pointer">🗑️ Encerrar Festa & Limpar Cache</button>
+          <button type="button" onclick="endAllRooms()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-extrabold cursor-pointer">🗑️ Encerrar Todas as Festas</button>
           <button type="button" onclick="adminSignOut()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">Sair</button>
         </div>
       </div>
@@ -466,7 +466,7 @@
       <!-- STATUS AO VIVO DAS AÇÕES DO ADMIN -->
       <div id="adm-status-bar" class="hidden rounded-xl px-4 py-3 text-xs font-bold border"></div>
 
-      <!-- FESTAS ATIVAS NO MOMENTO -->
+      <!-- FESTAS ATIVAS NO MOMENTO (MULTI-SALA) -->
       <div class="festive-card rounded-2xl p-5 border-2 border-emerald-500/30">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-sm font-extrabold flex items-center gap-2">
@@ -490,8 +490,8 @@
           <p id="adm-stat-songs" class="text-4xl font-black text-emerald-400 mt-1">0</p>
         </div>
         <div class="festive-card rounded-2xl p-5">
-          <p class="text-xs text-amber-200">Festa Atual</p>
-          <p id="adm-stat-party" class="text-lg font-extrabold text-white mt-2 truncate">-</p>
+          <p class="text-xs text-amber-200">Salas Ativas</p>
+          <p id="adm-stat-rooms" class="text-4xl font-black text-white mt-1">0</p>
         </div>
       </div>
 
@@ -546,7 +546,7 @@
   </script>
   <script src="https://www.youtube.com/iframe_api"></script>
 
-  <!-- Firebase Realtime Database + Lógica -->
+  <!-- Firebase Realtime Database + Lógica MULTI-SALA -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
@@ -589,44 +589,22 @@
 
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('modo');
-    const urlPartyId = params.get('festa');
+    const urlRoomId = params.get('sala');
+    const urlAction = params.get('acao'); // 'entrar' para QR pequeno
 
-    let scoreMode = true;
-    let searchTimeout = null;
-    let countdownTimer = null;
-    let pendingSong = null;
-    let lastCommandTs = 0;
-    let lastEmojiTs = 0;
-    let currentPlayingId = null;
-    let currentSongActive = null;
-    let activePartyId = urlPartyId || localStorage.getItem('misa_party_id') || null;
-    let activePartyName = 'Festa de Fim de Ano';
-    let currentPartyDocData = null;
-    let queueData = [];
-    let songsHistoryAll = [];
-    let topSongsCache = [];
-    let visitsChart = null;
-    let qrSmallGeneratedFor = null;
-    let partyParticipantsUnsub = null;
-    let listeningPartyId = null;
-    let isIgnoringFinished = false;
+    function generateShortRoomId() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
 
-    if (mode === 'admin') {
-      document.getElementById('mode-admin').classList.remove('hidden');
-    } else if (mode === 'controle') {
-      document.getElementById('mode-mobile').classList.remove('hidden');
-      const savedNick = localStorage.getItem('misa_nick') || '';
-      if (savedNick) {
-        document.getElementById('setup-nickname').value = savedNick;
-        document.getElementById('join-nickname').value = savedNick;
-      }
-      if (urlPartyId) {
-        showMobileScreen('join');
-      }
-    } else {
-      document.getElementById('mode-tv').classList.remove('hidden');
-      const qrCreateUrl = window.location.origin + window.location.pathname + '?modo=controle';
-      new QRCode(document.getElementById('tv-qr-big'), { text: qrCreateUrl, width: 220, height: 220 });
+    function slugify(name) {
+      return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '-') || 'anonimo';
+    }
+
+    function slugifyKey(name) {
+      return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
     function escapeAttr(str) {
@@ -638,8 +616,66 @@
         .replace(/>/g, '&gt;');
     }
 
-    function slugify(name) {
-      return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
+    // ================= IDENTIDADE DA SALA =================
+    let roomId = null;
+    if (!mode) {
+      // TV: gera ou recupera sala exclusiva desta TV
+      roomId = localStorage.getItem('misa_tv_room_id');
+      if (!roomId) {
+        roomId = generateShortRoomId();
+        localStorage.setItem('misa_tv_room_id', roomId);
+      }
+    } else if (mode === 'controle') {
+      // Celular: usa a sala do QR Code ou gera uma nova se abriu direto sem QR
+      roomId = urlRoomId || localStorage.getItem('misa_mobile_room_id') || generateShortRoomId();
+      localStorage.setItem('misa_mobile_room_id', roomId);
+    }
+
+    function roomPath(sub) {
+      return `rooms/${roomId}/${sub}`;
+    }
+
+    let scoreMode = true;
+    let searchTimeout = null;
+    let countdownTimer = null;
+    let pendingSong = null;
+    let lastCommandTs = 0;
+    let lastEmojiTs = 0;
+    let currentPlayingId = null;
+    let currentSongActive = null;
+    let activePartyName = 'Festa de Fim de Ano';
+    let activePartyCode = roomId;
+    let queueData = [];
+    let songsHistoryAll = [];
+    let topSongsCache = [];
+    let visitsChart = null;
+    let qrSmallGeneratedFor = null;
+    let isIgnoringFinished = false;
+
+    if (mode === 'admin') {
+      document.getElementById('mode-admin').classList.remove('hidden');
+    } else if (mode === 'controle') {
+      document.getElementById('mode-mobile').classList.remove('hidden');
+      const savedNick = localStorage.getItem('misa_nick') || '';
+      if (savedNick) {
+        document.getElementById('setup-nickname').value = savedNick;
+        document.getElementById('join-nickname').value = savedNick;
+      }
+      if (urlAction === 'entrar') {
+        showMobileScreen('join');
+      }
+    } else {
+      document.getElementById('mode-tv').classList.remove('hidden');
+      document.getElementById('tv-room-badge').textContent = roomId;
+      renderBigTvQR();
+    }
+
+    function renderBigTvQR() {
+      const el = document.getElementById('tv-qr-big');
+      if (!el) return;
+      el.innerHTML = '';
+      const qrCreateUrl = `${window.location.origin}${window.location.pathname}?modo=controle&sala=${encodeURIComponent(roomId)}`;
+      new QRCode(el, { text: qrCreateUrl, width: 220, height: 220 });
     }
 
     function setAdminStatus(msg, type = 'info') {
@@ -657,8 +693,6 @@
     }
 
     function resetLocalDeviceState(showEndedNotice = false) {
-      localStorage.removeItem('misa_party_id');
-      activePartyId = null;
       currentSongActive = null;
       currentPlayingId = null;
       qrSmallGeneratedFor = null;
@@ -714,11 +748,11 @@
       btn.textContent = 'Enviando...';
 
       try {
-        await push(ref(rtdb, 'queue'), {
+        await push(ref(rtdb, roomPath('queue')), {
           videoId,
           title,
           singer,
-          partyId: activePartyId || 'default',
+          roomId,
           createdAt: Date.now()
         });
         document.getElementById('mob-search-input').value = '';
@@ -736,11 +770,11 @@
     function renderMobileQueueList() {
       const mobList = document.getElementById('mob-queue-list');
       if (!mobList) return;
-      const mySlug = slugify(localStorage.getItem('misa_nick') || '');
+      const mySlug = slugifyKey(localStorage.getItem('misa_nick') || '');
 
       mobList.innerHTML = queueData.length
         ? queueData.map((s, i) => {
-            const isMine = mySlug !== 'anonimo' && slugify(s.singer) === mySlug;
+            const isMine = mySlug !== 'anonimo' && slugifyKey(s.singer) === mySlug;
             return `
             <li class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3 py-2">
               <div class="min-w-0 flex-1">
@@ -762,7 +796,7 @@
       if (!song) return;
 
       const myNick = localStorage.getItem('misa_nick') || '';
-      if (!myNick || slugify(song.singer) !== slugify(myNick)) {
+      if (!myNick || slugifyKey(song.singer) !== slugifyKey(myNick)) {
         alert('Você só pode apagar as músicas que você mesmo escolheu!');
         return;
       }
@@ -770,52 +804,16 @@
       if (!confirm(`Remover "${song.title}" da fila?`)) return;
 
       try {
-        await remove(ref(rtdb, `queue/${songId}`));
+        await remove(ref(rtdb, roomPath(`queue/${songId}`)));
       } catch (err) {
         alert('Não foi possível remover a música agora.');
       }
     };
 
-    function listenToCurrentPartyRanking(partyId) {
-      if (!partyId || listeningPartyId === partyId) return;
-      listeningPartyId = partyId;
-      if (partyParticipantsUnsub) partyParticipantsUnsub();
-
-      const pRef = ref(rtdb, `partyParticipants/${partyId}`);
-      partyParticipantsUnsub = onValue(pRef, (snap) => {
-        const val = snap.val() || {};
-        const list = Object.values(val).sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
-
-        const medals = ['🥇', '🥈', '🥉'];
-
-        const mobRank = document.getElementById('mob-ranking-list');
-        if (mobRank) {
-          mobRank.innerHTML = list.length
-            ? list.slice(0, 8).map((p, i) => `
-              <li class="flex items-center justify-between bg-black/30 rounded-xl px-3 py-2">
-                <span class="font-bold truncate">${medals[i] || `#${i + 1}`} ${escapeAttr(p.name)}</span>
-                <span class="text-yellow-300 font-extrabold">${p.totalScore || 0} pts</span>
-              </li>`).join('')
-            : `<li class="text-zinc-400">Ninguém pontuou nesta festa ainda.</li>`;
-        }
-
-        const podium = document.getElementById('tv-podium-container');
-        if (podium) {
-          podium.innerHTML = list.length
-            ? list.slice(0, 8).map((p, i) => `
-              <div class="flex items-center justify-between px-6 py-4 rounded-2xl ${i === 0 ? 'bg-yellow-400/20 border-2 border-yellow-400 text-xl' : 'festive-card text-base'}">
-                <span class="font-extrabold">${medals[i] || `#${i + 1}`} ${escapeAttr(p.name)}</span>
-                <span class="font-black text-yellow-300">${p.totalScore || 0} pts <span class="text-xs font-normal text-amber-100/70">(${p.songsCount || 0} mús.)</span></span>
-              </div>`).join('')
-            : `<p class="text-amber-100/70">Nenhum participante pontuou nesta festa.</p>`;
-        }
-      });
-    }
-
     function isCurrentUserSinging() {
       const myNick = localStorage.getItem('misa_nick') || '';
       if (!myNick || !currentSongActive || !currentSongActive.singer) return false;
-      return slugify(myNick) === slugify(currentSongActive.singer);
+      return slugifyKey(myNick) === slugifyKey(currentSongActive.singer);
     }
 
     function updateMobileControlBarVisibility() {
@@ -835,10 +833,10 @@
 
     function getNextSongFromQueue() {
       if (!queueData.length) return null;
-      const lastSingerSlug = currentSongActive ? slugify(currentSongActive.singer) : null;
+      const lastSingerSlug = currentSongActive ? slugifyKey(currentSongActive.singer) : null;
       if (!lastSingerSlug) return queueData[0];
 
-      const differentSingerSong = queueData.find(s => slugify(s.singer) !== lastSingerSlug);
+      const differentSingerSong = queueData.find(s => slugifyKey(s.singer) !== lastSingerSlug);
       return differentSingerSong || queueData[0];
     }
 
@@ -856,18 +854,17 @@
       }
     }
 
-    function updateSmallQrCode(partyId) {
+    function updateSmallQrCode() {
       if (mode) return;
-      const finalPartyId = partyId || 'ativa';
-      if (qrSmallGeneratedFor === finalPartyId) return;
+      if (qrSmallGeneratedFor === roomId) return;
 
       const smallEl = document.getElementById('tv-qr-small');
       if (!smallEl) return;
 
-      qrSmallGeneratedFor = finalPartyId;
+      qrSmallGeneratedFor = roomId;
       smallEl.innerHTML = '';
 
-      const joinUrl = `${window.location.origin}${window.location.pathname}?modo=controle&festa=${encodeURIComponent(finalPartyId)}`;
+      const joinUrl = `${window.location.origin}${window.location.pathname}?modo=controle&sala=${encodeURIComponent(roomId)}&acao=entrar`;
 
       setTimeout(() => {
         new QRCode(smallEl, {
@@ -880,11 +877,9 @@
     }
 
     function countGuestSongsInParty(singerName) {
-      const sSlug = slugify(singerName);
-      const pId = activePartyId || 'default';
-
-      const inQueue = queueData.filter(s => slugify(s.singer) === sSlug).length;
-      const sungInParty = songsHistoryAll.filter(s => (s.partyId || 'default') === pId && slugify(s.singer) === sSlug).length;
+      const sSlug = slugifyKey(singerName);
+      const inQueue = queueData.filter(s => slugifyKey(s.singer) === sSlug).length;
+      const sungInParty = songsHistoryAll.filter(s => s.roomId === roomId && slugifyKey(s.singer) === sSlug).length;
       return inQueue + sungInParty;
     }
 
@@ -899,8 +894,6 @@
 
     window.startFreshPartyFromTV = async () => {
       isIgnoringFinished = true;
-      localStorage.removeItem('misa_party_id');
-      activePartyId = null;
       currentSongActive = null;
       currentPlayingId = null;
       qrSmallGeneratedFor = null;
@@ -915,16 +908,9 @@
       document.getElementById('tv-screen-splash').classList.remove('hidden');
 
       try {
-        await set(ref(rtdb, 'state/party'), {
-          status: 'waiting',
-          partyId: null,
-          name: null,
-          host: null,
-          endedAt: Date.now()
-        });
-        await set(ref(rtdb, 'state/nowPlaying'), null);
+        await remove(ref(rtdb, `rooms/${roomId}`));
       } catch (e) {
-        alert('Erro ao resetar festa: ' + e.message);
+        console.warn(e);
       }
     };
 
@@ -987,13 +973,12 @@
       const party = document.getElementById('setup-party').value.trim() || 'Festa de Fim de Ano';
       if (!nick) { alert('Digite seu apelido!'); return; }
 
-      const newPartyId = 'festa_' + Date.now();
-      activePartyId = newPartyId;
+      const friendlyCode = `${slugify(party)}-${roomId.toLowerCase()}`;
       activePartyName = party;
+      activePartyCode = friendlyCode;
       currentSongActive = null;
 
       localStorage.setItem('misa_nick', nick);
-      localStorage.setItem('misa_party_id', newPartyId);
       const banner = document.getElementById('mob-ended-banner');
       if (banner) banner.classList.add('hidden');
       document.getElementById('mob-header-user').textContent = nick;
@@ -1002,35 +987,32 @@
       showMobileScreen('hub');
 
       try {
-        await set(ref(rtdb, 'state/party'), {
+        await set(ref(rtdb, roomPath('party')), {
           status: 'active',
-          partyId: newPartyId,
+          roomId,
+          partyCode: friendlyCode,
           name: party,
           host: nick,
           withScore: scoreMode,
-          lastEndedPartyId: null,
-          endedAt: null,
+          createdAt: Date.now(),
           updatedAt: Date.now()
         });
 
-        await set(ref(rtdb, 'state/nowPlaying'), null);
-        await remove(ref(rtdb, 'queue'));
+        await set(ref(rtdb, roomPath('nowPlaying')), null);
+        await remove(ref(rtdb, roomPath('queue')));
+        await remove(ref(rtdb, roomPath('participants')));
 
-        push(ref(rtdb, 'visitors'), { name: nick, party, partyId: newPartyId, createdAt: Date.now() }).catch(() => {});
-        set(ref(rtdb, `partyParticipants/${newPartyId}/${slugify(nick)}`), {
+        push(ref(rtdb, 'visitors'), { name: nick, party, roomId, partyCode: friendlyCode, createdAt: Date.now() }).catch(() => {});
+        set(ref(rtdb, roomPath(`participants/${slugifyKey(nick)}`)), {
           name: nick, totalScore: 0, songsCount: 0, updatedAt: Date.now()
         }).catch(() => {});
-        runTransaction(ref(rtdb, `participants/${slugify(nick)}`), (curr) => {
-          return {
-            name: nick,
-            totalScore: (curr && curr.totalScore) || 0,
-            songsCount: (curr && curr.songsCount) || 0,
-            lastParty: party,
-            updatedAt: Date.now()
-          };
-        }).catch(() => {});
-
-        listenToCurrentPartyRanking(newPartyId);
+        runTransaction(ref(rtdb, `participants/${slugifyKey(nick)}`), (curr) => ({
+          name: nick,
+          totalScore: (curr && curr.totalScore) || 0,
+          songsCount: (curr && curr.songsCount) || 0,
+          lastParty: party,
+          updatedAt: Date.now()
+        })).catch(() => {});
       } catch (err) {
         console.error("Erro ao abrir festa:", err);
         alert('Erro ao salvar a festa: ' + err.message);
@@ -1043,33 +1025,29 @@
       if (!nick) { alert('Digite seu apelido!'); return; }
 
       localStorage.setItem('misa_nick', nick);
-      const pId = activePartyId || urlPartyId || 'default';
-      activePartyId = pId;
-      localStorage.setItem('misa_party_id', pId);
-
       const banner = document.getElementById('mob-ended-banner');
       if (banner) banner.classList.add('hidden');
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = activePartyName;
 
       showMobileScreen('hub');
-      listenToCurrentPartyRanking(pId);
 
       push(ref(rtdb, 'visitors'), {
         name: nick,
         party: activePartyName,
-        partyId: pId,
+        roomId,
+        partyCode: activePartyCode,
         createdAt: Date.now()
       }).catch(() => {});
 
-      runTransaction(ref(rtdb, `partyParticipants/${pId}/${slugify(nick)}`), (curr) => ({
+      runTransaction(ref(rtdb, roomPath(`participants/${slugifyKey(nick)}`)), (curr) => ({
         name: nick,
         totalScore: (curr && curr.totalScore) || 0,
         songsCount: (curr && curr.songsCount) || 0,
         updatedAt: Date.now()
       })).catch(() => {});
 
-      runTransaction(ref(rtdb, `participants/${slugify(nick)}`), (curr) => ({
+      runTransaction(ref(rtdb, `participants/${slugifyKey(nick)}`), (curr) => ({
         name: nick,
         totalScore: (curr && curr.totalScore) || 0,
         songsCount: (curr && curr.songsCount) || 0,
@@ -1125,29 +1103,29 @@
     };
 
     async function launchSongOnTV(song) {
-      const pId = activePartyId || 'default';
-      await set(ref(rtdb, 'state/nowPlaying'), {
+      await set(ref(rtdb, roomPath('nowPlaying')), {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
         score: 0,
-        partyId: pId,
+        roomId,
         startedAt: Date.now()
       });
       push(ref(rtdb, 'songsHistory'), {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
-        partyId: pId,
+        roomId,
+        partyCode: activePartyCode,
         createdAt: Date.now()
       }).catch(() => {});
-      runTransaction(ref(rtdb, `partyParticipants/${pId}/${slugify(song.singer)}`), (curr) => ({
+      runTransaction(ref(rtdb, roomPath(`participants/${slugifyKey(song.singer)}`)), (curr) => ({
         name: song.singer,
         totalScore: (curr && curr.totalScore) || 0,
         songsCount: ((curr && curr.songsCount) || 0) + 1,
         updatedAt: Date.now()
       })).catch(() => {});
-      runTransaction(ref(rtdb, `participants/${slugify(song.singer)}`), (curr) => ({
+      runTransaction(ref(rtdb, `participants/${slugifyKey(song.singer)}`), (curr) => ({
         name: song.singer,
         totalScore: (curr && curr.totalScore) || 0,
         songsCount: ((curr && curr.songsCount) || 0) + 1,
@@ -1165,11 +1143,11 @@
 
       try {
         if (currentSongActive && currentSongActive.videoId) {
-          await push(ref(rtdb, 'queue'), {
+          await push(ref(rtdb, roomPath('queue')), {
             videoId: song.videoId,
             title: song.title,
             singer: song.singer,
-            partyId: activePartyId || 'default',
+            roomId,
             createdAt: Date.now()
           });
           alert(`Outro cantor acabou de entrar no palco! "${song.title}" foi para a fila de espera.`);
@@ -1185,27 +1163,26 @@
       if (mode) return;
       const nextSong = getNextSongFromQueue();
       if (nextSong) {
-        await remove(ref(rtdb, `queue/${nextSong.id}`)).catch(() => {});
+        await remove(ref(rtdb, roomPath(`queue/${nextSong.id}`))).catch(() => {});
         await launchSongOnTV(nextSong);
       } else {
-        await set(ref(rtdb, 'state/nowPlaying'), null).catch(() => {});
-        await set(ref(rtdb, 'state/party/status'), 'finished').catch(() => {});
+        await set(ref(rtdb, roomPath('nowPlaying')), null).catch(() => {});
+        await set(ref(rtdb, roomPath('party/status')), 'finished').catch(() => {});
       }
     };
 
     window.sendEmoji = async (emoji, points) => {
-      set(ref(rtdb, 'state/reaction'), { emoji, points, ts: Date.now() }).catch(() => {});
-      runTransaction(ref(rtdb, 'state/nowPlaying/score'), (curr) => (curr || 0) + points).catch(() => {});
+      set(ref(rtdb, roomPath('reaction')), { emoji, points, ts: Date.now() }).catch(() => {});
+      runTransaction(ref(rtdb, roomPath('nowPlaying/score')), (curr) => (curr || 0) + points).catch(() => {});
       if (currentSongActive && currentSongActive.singer) {
         const sName = currentSongActive.singer;
-        const pId = activePartyId || 'default';
-        runTransaction(ref(rtdb, `partyParticipants/${pId}/${slugify(sName)}`), (curr) => ({
+        runTransaction(ref(rtdb, roomPath(`participants/${slugifyKey(sName)}`)), (curr) => ({
           name: sName,
           totalScore: ((curr && curr.totalScore) || 0) + points,
           songsCount: (curr && curr.songsCount) || 0,
           updatedAt: Date.now()
         })).catch(() => {});
-        runTransaction(ref(rtdb, `participants/${slugify(sName)}`), (curr) => ({
+        runTransaction(ref(rtdb, `participants/${slugifyKey(sName)}`), (curr) => ({
           name: sName,
           totalScore: ((curr && curr.totalScore) || 0) + points,
           songsCount: (curr && curr.songsCount) || 0,
@@ -1216,95 +1193,160 @@
 
     window.sendCommand = async (type) => {
       if (!isCurrentUserSinging()) return;
-      set(ref(rtdb, 'state/command'), { type, ts: Date.now() }).catch(() => {});
+      set(ref(rtdb, roomPath('command')), { type, ts: Date.now() }).catch(() => {});
     };
 
-    // ================= RENDERIZAÇÃO DE FESTAS ATIVAS NO ADMIN =================
-    function renderAdminActiveParties(partyDoc) {
-      const container = document.getElementById('adm-active-parties-list');
-      const countEl = document.getElementById('adm-active-count');
-      if (!container || !countEl) return;
+    // ================= LISTENERS DA SALA (TV & CELULAR) =================
+    if (mode !== 'admin' && roomId) {
+      onValue(ref(rtdb, roomPath('queue')), (snap) => {
+        const val = snap.val() || {};
+        queueData = Object.entries(val)
+          .map(([id, data]) => ({ id, ...data }))
+          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-      if (partyDoc && (partyDoc.status === 'active' || partyDoc.status === 'finished') && partyDoc.partyId) {
-        countEl.textContent = '1 ativa';
-        const statusBadge = partyDoc.status === 'active'
-          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🟢 AO VIVO</span>'
-          : '<span class="px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 text-[10px] font-bold">🏆 PÓDIO</span>';
+        document.getElementById('tv-footer-queue').textContent = `Fila: ${queueData.length}`;
+        document.getElementById('tv-waiting-queue-count').textContent = queueData.length;
+        document.getElementById('mob-queue-count').textContent = queueData.length;
+        updateTvNextSingerDisplay();
+        renderMobileQueueList();
+      });
 
-        container.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-black/40 border border-white/10 rounded-xl p-4">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <p class="font-extrabold text-sm text-white truncate">${escapeAttr(partyDoc.name || 'Festa sem nome')}</p>
-                ${statusBadge}
-              </div>
-              <p class="text-[11px] text-amber-200/80">Anfitrião: <strong>${escapeAttr(partyDoc.host || '-')}</strong> • ID: <code class="text-zinc-400">${escapeAttr(partyDoc.partyId)}</code></p>
-              <p class="text-[11px] text-zinc-400 mt-0.5">Fila atual: <strong>${queueData.length}</strong> música(s)</p>
-            </div>
-            <button type="button" onclick="endPartyAndClearAll('${escapeAttr(partyDoc.partyId)}')"
-              class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-extrabold transition shrink-0 cursor-pointer">
-              🗑️ Encerrar Festa
-            </button>
-          </div>
-        `;
-      } else {
-        countEl.textContent = '0 ativas';
-        container.innerHTML = `<p class="text-xs text-zinc-400">Nenhuma festa ativa no momento.</p>`;
-      }
+      onValue(ref(rtdb, roomPath('participants')), (snap) => {
+        const val = snap.val() || {};
+        const list = Object.values(val).sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+        const medals = ['🥇', '🥈', '🥉'];
+
+        const mobRank = document.getElementById('mob-ranking-list');
+        if (mobRank) {
+          mobRank.innerHTML = list.length
+            ? list.slice(0, 8).map((p, i) => `
+              <li class="flex items-center justify-between bg-black/30 rounded-xl px-3 py-2">
+                <span class="font-bold truncate">${medals[i] || `#${i + 1}`} ${escapeAttr(p.name)}</span>
+                <span class="text-yellow-300 font-extrabold">${p.totalScore || 0} pts</span>
+              </li>`).join('')
+            : `<li class="text-zinc-400">Ninguém pontuou nesta festa ainda.</li>`;
+        }
+
+        const podium = document.getElementById('tv-podium-container');
+        if (podium) {
+          podium.innerHTML = list.length
+            ? list.slice(0, 8).map((p, i) => `
+              <div class="flex items-center justify-between px-6 py-4 rounded-2xl ${i === 0 ? 'bg-yellow-400/20 border-2 border-yellow-400 text-xl' : 'festive-card text-base'}">
+                <span class="font-extrabold">${medals[i] || `#${i + 1}`} ${escapeAttr(p.name)}</span>
+                <span class="font-black text-yellow-300">${p.totalScore || 0} pts <span class="text-xs font-normal text-amber-100/70">(${p.songsCount || 0} mús.)</span></span>
+              </div>`).join('')
+            : `<p class="text-amber-100/70">Nenhum participante pontuou nesta festa.</p>`;
+        }
+      });
+
+      onValue(ref(rtdb, roomPath('party')), (snap) => {
+        const p = snap.val();
+        if (!p) {
+          // Se a sala foi apagada pelo admin
+          if (currentSongActive || activePartyName !== 'Festa de Fim de Ano') {
+            resetLocalDeviceState(true);
+          }
+          return;
+        }
+
+        if (p.status === 'waiting' && p.endedAt) {
+          isIgnoringFinished = false;
+          resetLocalDeviceState(true);
+          return;
+        }
+
+        activePartyName = p.name || 'Festa de Fim de Ano';
+        activePartyCode = p.partyCode || roomId;
+        document.getElementById('join-party-name').textContent = activePartyName;
+
+        if (!mode) {
+          if (p.status === "active") {
+            isIgnoringFinished = false;
+            document.getElementById('tv-screen-splash').classList.add('hidden');
+            document.getElementById('tv-screen-qr').classList.add('hidden');
+            document.getElementById('tv-screen-ranking').classList.add('hidden');
+            document.getElementById('tv-screen-stage').classList.remove('hidden');
+            document.getElementById('tv-party-banner').textContent = activePartyName;
+            document.getElementById('tv-footer-party').textContent = `${activePartyName} • #${activePartyCode}`;
+            document.getElementById('tv-footer-score').classList.toggle('hidden', !p.withScore);
+            updateSmallQrCode();
+          } else if (p.status === "finished" && !isIgnoringFinished) {
+            document.getElementById('tv-screen-stage').classList.add('hidden');
+            document.getElementById('tv-screen-ranking').classList.remove('hidden');
+            document.getElementById('tv-ranking-party').textContent = `${activePartyName} • #${activePartyCode}`;
+            if (window.ytPlayer && window.isPlayerReady) window.ytPlayer.stopVideo();
+          }
+        }
+      });
+
+      onValue(ref(rtdb, roomPath('nowPlaying')), (snap) => {
+        const data = snap.val() || {};
+        currentSongActive = data.videoId ? data : null;
+        updateTvNextSingerDisplay();
+
+        if (mode === 'controle') {
+          const liveCard = document.getElementById('mob-hub-live-card');
+          const freeCard = document.getElementById('mob-hub-free-card');
+          if (data.videoId) {
+            document.getElementById('mob-stage-singer').textContent = `${data.singer} no palco! 🎶`;
+            document.getElementById('mob-stage-song').textContent = data.title;
+            document.getElementById('mob-bar-song').textContent = data.title;
+            document.getElementById('mob-hub-live-singer').textContent = data.singer;
+            document.getElementById('mob-hub-live-song').textContent = data.title;
+            liveCard.classList.remove('hidden');
+            freeCard.classList.add('hidden');
+          } else {
+            liveCard.classList.add('hidden');
+            freeCard.classList.remove('hidden');
+          }
+          updateMobileControlBarVisibility();
+        }
+
+        if (!mode) {
+          if (data.videoId) {
+            document.getElementById('tv-waiting-song').classList.add('hidden');
+            document.getElementById('tv-footer-song').textContent = `${data.singer} — ${data.title}`;
+            document.getElementById('tv-footer-score').textContent = `⭐ ${data.score || 0} pts`;
+            if (currentPlayingId !== data.startedAt && window.ytPlayer && window.isPlayerReady) {
+              currentPlayingId = data.startedAt;
+              window.ytPlayer.loadVideoById(data.videoId);
+            }
+          } else {
+            document.getElementById('tv-waiting-song').classList.remove('hidden');
+            document.getElementById('tv-footer-song').textContent = 'Aguardando próximo cantor...';
+          }
+        }
+      });
+
+      onValue(ref(rtdb, roomPath('reaction')), (snap) => {
+        const d = snap.val();
+        if (!d || mode) return;
+        if (d.ts && d.ts > lastEmojiTs) {
+          lastEmojiTs = d.ts;
+          const el = document.createElement('div');
+          el.className = 'emoji-float';
+          el.textContent = d.emoji;
+          el.style.left = (15 + Math.random() * 70) + '%';
+          document.getElementById('emoji-stage').appendChild(el);
+          setTimeout(() => el.remove(), 3000);
+        }
+      });
+
+      onValue(ref(rtdb, roomPath('command')), (snap) => {
+        const d = snap.val();
+        if (!d || mode) return;
+        if (d.ts && d.ts > lastCommandTs && window.ytPlayer && window.isPlayerReady) {
+          lastCommandTs = d.ts;
+          if (d.type === 'toggle_pause') {
+            window.ytPlayer.getPlayerState() === 1 ? window.ytPlayer.pauseVideo() : window.ytPlayer.playVideo();
+          } else if (d.type === 'skip') {
+            window.advancePartyQueue();
+          }
+        }
+      });
     }
 
-    window.endPartyAndClearAll = async (targetPartyId) => {
-      const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
-      const now = Date.now();
-      setAdminStatus(`⏳ Encerrando festa (${pId})...`, 'info');
-
-      try {
-        await set(ref(rtdb, 'state/party'), {
-          status: 'waiting',
-          partyId: null,
-          name: null,
-          host: null,
-          lastEndedPartyId: pId,
-          endedAt: now
-        });
-
-        await set(ref(rtdb, 'state/nowPlaying'), null);
-        await remove(ref(rtdb, 'queue'));
-        if (pId && pId !== 'all') {
-          await remove(ref(rtdb, `partyParticipants/${pId}`)).catch(() => {});
-        }
-
-        localStorage.removeItem('misa_party_id');
-        currentPartyDocData = { status: 'waiting', partyId: null, endedAt: now };
-        renderAdminActiveParties(currentPartyDocData);
-        document.getElementById('adm-stat-party').textContent = 'Aguardando';
-        setAdminStatus(`✅ Festa (${pId}) encerrada com sucesso! Pode dar Ctrl+F5 que não volta mais.`, 'success');
-
-        if (window.caches) {
-          caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(() => {}))).catch(() => {});
-        }
-      } catch (err) {
-        console.error('Erro ao encerrar festa:', err);
-        setAdminStatus(`❌ ERRO: ${err.message}`, 'error');
-      }
-    };
-
-    // ================= LISTENERS EM TEMPO REAL (RTDB) =================
-
-    onValue(ref(rtdb, 'queue'), (snap) => {
-      const val = snap.val() || {};
-      queueData = Object.entries(val)
-        .map(([id, data]) => ({ id, ...data }))
-        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-
-      document.getElementById('tv-footer-queue').textContent = `Fila: ${queueData.length}`;
-      document.getElementById('tv-waiting-queue-count').textContent = queueData.length;
-      document.getElementById('mob-queue-count').textContent = queueData.length;
-      updateTvNextSingerDisplay();
-      renderMobileQueueList();
-      if (mode === 'admin') renderAdminActiveParties(currentPartyDocData);
-    });
-
+    // Histórico global de músicas (usado na busca e no Admin)
     onValue(ref(rtdb, 'songsHistory'), (snap) => {
       const val = snap.val() || {};
       songsHistoryAll = Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -1326,144 +1368,39 @@
       }
     });
 
-    onValue(ref(rtdb, 'participants'), (snap) => {
-      if (mode !== 'admin') return;
-      const val = snap.val() || {};
-      const list = Object.values(val).sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
-      const medals = ['🥇', '🥈', '🥉'];
-      const admTable = document.getElementById('adm-alltime-table');
-      if (admTable) {
-        admTable.innerHTML = list.map((p, i) => `
-          <tr>
-            <td class="py-2 font-bold text-yellow-300">${medals[i] || i + 1}</td>
-            <td class="py-2 font-bold">${escapeAttr(p.name)}</td>
-            <td class="py-2 text-zinc-300">${p.songsCount || 0}</td>
-            <td class="py-2 text-right font-extrabold text-yellow-300">${p.totalScore || 0} pts</td>
-          </tr>`).join('');
+    // ================= ADMIN MULTI-SALA =================
+    window.showPodiumForRoom = async (targetRoomId) => {
+      try {
+        await set(ref(rtdb, `rooms/${targetRoomId}/party/status`), 'finished');
+        setAdminStatus(`🏆 Pódio exibido na TV da sala ${targetRoomId}!`, 'success');
+      } catch (err) {
+        setAdminStatus(`❌ Erro ao exibir pódio: ${err.message}`, 'error');
       }
-    });
+    };
 
-    onValue(ref(rtdb, 'state/party'), (snap) => {
-      const p = snap.val();
-      currentPartyDocData = p;
-
-      if (mode === 'admin') {
-        renderAdminActiveParties(p);
+    window.endSingleRoom = async (targetRoomId) => {
+      try {
+        await set(ref(rtdb, `rooms/${targetRoomId}/party`), {
+          status: 'waiting',
+          endedAt: Date.now()
+        });
+        await remove(ref(rtdb, `rooms/${targetRoomId}`));
+        setAdminStatus(`✅ Sala ${targetRoomId} encerrada com sucesso!`, 'success');
+      } catch (err) {
+        setAdminStatus(`❌ Erro ao encerrar sala: ${err.message}`, 'error');
       }
+    };
 
-      if (!p) {
-        document.getElementById('adm-stat-party').textContent = 'Aguardando';
-        return;
+    window.endAllRooms = async () => {
+      if (!confirm('Tem certeza que deseja encerrar TODAS as festas ativas agora?')) return;
+      try {
+        await remove(ref(rtdb, 'rooms'));
+        setAdminStatus('✅ Todas as festas foram encerradas!', 'success');
+      } catch (err) {
+        setAdminStatus(`❌ Erro: ${err.message}`, 'error');
       }
+    };
 
-      const partyEndedByAdmin = p.status === 'waiting' && p.endedAt;
-      const isThisPartyEnded = p.lastEndedPartyId && activePartyId && (p.lastEndedPartyId === activePartyId || p.lastEndedPartyId === 'all');
-
-      if (partyEndedByAdmin || isThisPartyEnded) {
-        isIgnoringFinished = false;
-        if (mode !== 'admin') {
-          resetLocalDeviceState(true);
-        }
-        document.getElementById('adm-stat-party').textContent = 'Aguardando';
-        return;
-      }
-
-      activePartyName = p.name || 'Festa de Fim de Ano';
-      if (p.partyId) {
-        activePartyId = p.partyId;
-        listenToCurrentPartyRanking(p.partyId);
-      }
-
-      document.getElementById('adm-stat-party').textContent = p.status === 'active' ? activePartyName : (p.status === 'finished' ? 'Pódio na TV' : 'Aguardando');
-      document.getElementById('join-party-name').textContent = activePartyName;
-
-      if (!mode) {
-        if (p.status === "active") {
-          isIgnoringFinished = false;
-          document.getElementById('tv-screen-splash').classList.add('hidden');
-          document.getElementById('tv-screen-qr').classList.add('hidden');
-          document.getElementById('tv-screen-ranking').classList.add('hidden');
-          document.getElementById('tv-screen-stage').classList.remove('hidden');
-          document.getElementById('tv-party-banner').textContent = activePartyName;
-          document.getElementById('tv-footer-party').textContent = activePartyName;
-          document.getElementById('tv-footer-score').classList.toggle('hidden', !p.withScore);
-          updateSmallQrCode(p.partyId);
-        } else if (p.status === "finished" && !isIgnoringFinished) {
-          document.getElementById('tv-screen-stage').classList.add('hidden');
-          document.getElementById('tv-screen-ranking').classList.remove('hidden');
-          document.getElementById('tv-ranking-party').textContent = activePartyName;
-          if (window.ytPlayer && window.isPlayerReady) window.ytPlayer.stopVideo();
-        }
-      }
-    });
-
-    onValue(ref(rtdb, 'state/nowPlaying'), (snap) => {
-      const data = snap.val() || {};
-      currentSongActive = data.videoId ? data : null;
-      updateTvNextSingerDisplay();
-
-      if (mode === 'controle') {
-        const liveCard = document.getElementById('mob-hub-live-card');
-        const freeCard = document.getElementById('mob-hub-free-card');
-        if (data.videoId) {
-          document.getElementById('mob-stage-singer').textContent = `${data.singer} no palco! 🎶`;
-          document.getElementById('mob-stage-song').textContent = data.title;
-          document.getElementById('mob-bar-song').textContent = data.title;
-          document.getElementById('mob-hub-live-singer').textContent = data.singer;
-          document.getElementById('mob-hub-live-song').textContent = data.title;
-          liveCard.classList.remove('hidden');
-          freeCard.classList.add('hidden');
-        } else {
-          liveCard.classList.add('hidden');
-          freeCard.classList.remove('hidden');
-        }
-        updateMobileControlBarVisibility();
-      }
-
-      if (!mode) {
-        if (data.videoId) {
-          document.getElementById('tv-waiting-song').classList.add('hidden');
-          document.getElementById('tv-footer-song').textContent = `${data.singer} — ${data.title}`;
-          document.getElementById('tv-footer-score').textContent = `⭐ ${data.score || 0} pts`;
-          if (currentPlayingId !== data.startedAt && window.ytPlayer && window.isPlayerReady) {
-            currentPlayingId = data.startedAt;
-            window.ytPlayer.loadVideoById(data.videoId);
-          }
-        } else {
-          document.getElementById('tv-waiting-song').classList.remove('hidden');
-          document.getElementById('tv-footer-song').textContent = 'Aguardando próximo cantor...';
-        }
-      }
-    });
-
-    onValue(ref(rtdb, 'state/reaction'), (snap) => {
-      const d = snap.val();
-      if (!d || mode) return;
-      if (d.ts && d.ts > lastEmojiTs) {
-        lastEmojiTs = d.ts;
-        const el = document.createElement('div');
-        el.className = 'emoji-float';
-        el.textContent = d.emoji;
-        el.style.left = (15 + Math.random() * 70) + '%';
-        document.getElementById('emoji-stage').appendChild(el);
-        setTimeout(() => el.remove(), 3000);
-      }
-    });
-
-    onValue(ref(rtdb, 'state/command'), (snap) => {
-      const d = snap.val();
-      if (!d || mode) return;
-      if (d.ts && d.ts > lastCommandTs && window.ytPlayer && window.isPlayerReady) {
-        lastCommandTs = d.ts;
-        if (d.type === 'toggle_pause') {
-          window.ytPlayer.getPlayerState() === 1 ? window.ytPlayer.pauseVideo() : window.ytPlayer.playVideo();
-        } else if (d.type === 'skip') {
-          window.advancePartyQueue();
-        }
-      }
-    });
-
-    // Admin
     window.adminSignIn = async () => {
       const email = document.getElementById('adm-email').value.trim();
       const pass = document.getElementById('adm-password').value;
@@ -1473,22 +1410,86 @@
       catch (e) { errEl.textContent = 'E-mail ou senha inválidos.'; errEl.classList.remove('hidden'); }
     };
     window.adminSignOut = () => signOut(auth);
-    window.showPodiumOnTV = async () => {
-      try {
-        await set(ref(rtdb, 'state/party/status'), 'finished');
-        setAdminStatus('🏆 Pódio exibido na TV!', 'success');
-      } catch (err) {
-        setAdminStatus(`❌ Erro ao exibir pódio: ${err.message}`, 'error');
-      }
-    };
 
     onAuthStateChanged(auth, (user) => {
       if (mode !== 'admin') return;
       const logged = !!user;
       document.getElementById('adm-login-card').classList.toggle('hidden', logged);
       document.getElementById('adm-dashboard').classList.toggle('hidden', !logged);
-      if (logged) loadAdminVisitsChart();
+      if (logged) {
+        loadAdminVisitsChart();
+        loadAdminRooms();
+        loadAdminAllTimeTable();
+      }
     });
+
+    function loadAdminRooms() {
+      onValue(ref(rtdb, 'rooms'), (snap) => {
+        const roomsObj = snap.val() || {};
+        const activeRooms = Object.entries(roomsObj)
+          .map(([rId, rData]) => ({
+            roomId: rId,
+            party: rData.party || null,
+            queueCount: rData.queue ? Object.keys(rData.queue).length : 0
+          }))
+          .filter(r => r.party && (r.party.status === 'active' || r.party.status === 'finished'));
+
+        document.getElementById('adm-active-count').textContent = `${activeRooms.length} ativa(s)`;
+        document.getElementById('adm-stat-rooms').textContent = activeRooms.length;
+
+        const container = document.getElementById('adm-active-parties-list');
+        if (!activeRooms.length) {
+          container.innerHTML = `<p class="text-xs text-zinc-400">Nenhuma festa ativa no momento.</p>`;
+          return;
+        }
+
+        container.innerHTML = activeRooms.map(({ roomId: rId, party, queueCount }) => {
+          const statusBadge = party.status === 'active'
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🟢 AO VIVO</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 text-[10px] font-bold">🏆 PÓDIO</span>';
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-black/40 border border-white/10 rounded-xl p-4">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <p class="font-extrabold text-sm text-white truncate">${escapeAttr(party.name || 'Festa sem nome')}</p>
+                  ${statusBadge}
+                </div>
+                <p class="text-[11px] text-amber-200/80">Anfitrião: <strong>${escapeAttr(party.host || '-')}</strong> • Código: <code class="text-yellow-300">${escapeAttr(party.partyCode || rId)}</code></p>
+                <p class="text-[11px] text-zinc-400 mt-0.5">Fila atual: <strong>${queueCount}</strong> música(s)</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="showPodiumForRoom('${escapeAttr(rId)}')"
+                  class="btn-gold px-3 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+                  🏆 Pódio
+                </button>
+                <button type="button" onclick="endSingleRoom('${escapeAttr(rId)}')"
+                  class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-extrabold transition cursor-pointer">
+                  🗑️ Encerrar
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      });
+    }
+
+    function loadAdminAllTimeTable() {
+      onValue(ref(rtdb, 'participants'), (snap) => {
+        const val = snap.val() || {};
+        const list = Object.values(val).sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+        const medals = ['🥇', '🥈', '🥉'];
+        const admTable = document.getElementById('adm-alltime-table');
+        if (admTable) {
+          admTable.innerHTML = list.map((p, i) => `
+            <tr>
+              <td class="py-2 font-bold text-yellow-300">${medals[i] || i + 1}</td>
+              <td class="py-2 font-bold">${escapeAttr(p.name)}</td>
+              <td class="py-2 text-zinc-300">${p.songsCount || 0}</td>
+              <td class="py-2 text-right font-extrabold text-yellow-300">${p.totalScore || 0} pts</td>
+            </tr>`).join('');
+        }
+      });
+    }
 
     function loadAdminVisitsChart() {
       onValue(ref(rtdb, 'visitors'), (snap) => {
