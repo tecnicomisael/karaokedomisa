@@ -546,13 +546,13 @@
   </script>
   <script src="https://www.youtube.com/iframe_api"></script>
 
-  <!-- Firebase + Lógica -->
+  <!-- Firebase Realtime Database + Lógica -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, setDoc, serverTimestamp, updateDoc, increment, getDocs }
-      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getDatabase, ref, set, push, remove, onValue, runTransaction }
+      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const YOUTUBE_API_KEY = "AIzaSyA8xLv7OKYDnF0-gliJmvI1m_3zB6uP8i4";
     const MAX_SONGS_PER_GUEST = 10;
@@ -560,6 +560,7 @@
     const firebaseConfig = {
       apiKey: "AIzaSyDE2ojNLD7UlSits290How1LtgxfwpKq9Q",
       authDomain: "karaoke-do-misa2027.firebaseapp.com",
+      databaseURL: "https://karaoke-do-misa2027-default-rtdb.firebaseio.com",
       projectId: "karaoke-do-misa2027",
       storageBucket: "karaoke-do-misa2027.firebasestorage.app",
       messagingSenderId: "995589049992",
@@ -569,37 +570,7 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
-
-    // ================= HELPER HTTP REST DIRETO PARA FIRESTORE =================
-    // Evita 100% qualquer travamento de WebSocket/LongPolling no Chrome, Vercel ou Smart TV
-    function toFirestoreValue(v) {
-      if (v === null || v === undefined) return { nullValue: null };
-      if (typeof v === 'boolean') return { booleanValue: v };
-      if (typeof v === 'number') {
-        return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
-      }
-      return { stringValue: String(v) };
-    }
-
-    async function writeDocRest(docPath, dataObj) {
-      const fields = {};
-      for (const [k, v] of Object.entries(dataObj)) {
-        fields[k] = toFirestoreValue(v);
-      }
-      const mask = Object.keys(fields).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
-      const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${docPath}?${mask}&key=${firebaseConfig.apiKey}`;
-      const res = await fetch(url, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fields })
-      });
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`HTTP ${res.status}: ${errText}`);
-      }
-      return res.json();
-    }
+    const rtdb = getDatabase(app);
 
     const logoHTML = document.getElementById('logo-template').innerHTML;
     document.querySelectorAll('.logo-slot').forEach(el => el.innerHTML = logoHTML);
@@ -743,19 +714,19 @@
       btn.textContent = 'Enviando...';
 
       try {
-        await addDoc(collection(db, "queue"), {
+        await push(ref(rtdb, 'queue'), {
           videoId,
           title,
           singer,
           partyId: activePartyId || 'default',
-          createdAt: serverTimestamp()
+          createdAt: Date.now()
         });
         document.getElementById('mob-search-input').value = '';
         alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})`);
         showMobileScreen('stage');
       } catch (err) {
         console.error('Erro ao adicionar na fila:', err);
-        alert('Erro ao adicionar música na fila: ' + (err.code || err.message));
+        alert('Erro ao adicionar música na fila: ' + err.message);
       } finally {
         btn.disabled = false;
         btn.textContent = originalText;
@@ -799,7 +770,7 @@
       if (!confirm(`Remover "${song.title}" da fila?`)) return;
 
       try {
-        await deleteDoc(doc(db, "queue", songId));
+        await remove(ref(rtdb, `queue/${songId}`));
       } catch (err) {
         alert('Não foi possível remover a música agora.');
       }
@@ -810,10 +781,10 @@
       listeningPartyId = partyId;
       if (partyParticipantsUnsub) partyParticipantsUnsub();
 
-      const colRef = collection(db, "parties", partyId, "participants");
-      partyParticipantsUnsub = onSnapshot(colRef, (snap) => {
-        const list = snap.docs.map(d => d.data())
-          .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+      const pRef = ref(rtdb, `partyParticipants/${partyId}`);
+      partyParticipantsUnsub = onValue(pRef, (snap) => {
+        const val = snap.val() || {};
+        const list = Object.values(val).sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
 
         const medals = ['🥇', '🥈', '🥉'];
 
@@ -838,8 +809,6 @@
               </div>`).join('')
             : `<p class="text-amber-100/70">Nenhum participante pontuou nesta festa.</p>`;
         }
-      }, (err) => {
-        console.warn("Aviso ao ler ranking da festa:", err);
       });
     }
 
@@ -946,20 +915,16 @@
       document.getElementById('tv-screen-splash').classList.remove('hidden');
 
       try {
-        await Promise.all([
-          writeDocRest('state/party', {
-            status: 'waiting',
-            partyId: null,
-            name: null,
-            host: null,
-            endedAt: Date.now()
-          }),
-          writeDocRest('state/nowPlaying', {
-            videoId: null, title: null, singer: null, score: 0, startedAt: null
-          })
-        ]);
+        await set(ref(rtdb, 'state/party'), {
+          status: 'waiting',
+          partyId: null,
+          name: null,
+          host: null,
+          endedAt: Date.now()
+        });
+        await set(ref(rtdb, 'state/nowPlaying'), null);
       } catch (e) {
-        alert('Erro ao resetar festa no Firebase: ' + e.message);
+        alert('Erro ao resetar festa: ' + e.message);
       }
     };
 
@@ -1017,7 +982,6 @@
       `;
     }
 
-    // Grava state/party via REST API (instantâneo e sem travar)
     window.openParty = async () => {
       const nick = document.getElementById('setup-nickname').value.trim();
       const party = document.getElementById('setup-party').value.trim() || 'Festa de Fim de Ano';
@@ -1038,36 +1002,38 @@
       showMobileScreen('hub');
 
       try {
-        await writeDocRest('state/party', {
+        await set(ref(rtdb, 'state/party'), {
           status: 'active',
           partyId: newPartyId,
           name: party,
           host: nick,
           withScore: scoreMode,
           lastEndedPartyId: null,
-          endedAt: null
+          endedAt: null,
+          updatedAt: Date.now()
         });
 
-        await writeDocRest('state/nowPlaying', {
-          videoId: null, title: null, singer: null, score: 0, startedAt: null
-        });
+        await set(ref(rtdb, 'state/nowPlaying'), null);
+        await remove(ref(rtdb, 'queue'));
 
-        getDocs(collection(db, "queue")).then((oldQueue) => {
-          oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
+        push(ref(rtdb, 'visitors'), { name: nick, party, partyId: newPartyId, createdAt: Date.now() }).catch(() => {});
+        set(ref(rtdb, `partyParticipants/${newPartyId}/${slugify(nick)}`), {
+          name: nick, totalScore: 0, songsCount: 0, updatedAt: Date.now()
         }).catch(() => {});
-
-        addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() }).catch(() => {});
-        setDoc(doc(db, "parties", newPartyId, "participants", slugify(nick)), {
-          name: nick, totalScore: 0, songsCount: 0, updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
-        setDoc(doc(db, "participants", slugify(nick)), {
-          name: nick, lastParty: party, updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
+        runTransaction(ref(rtdb, `participants/${slugify(nick)}`), (curr) => {
+          return {
+            name: nick,
+            totalScore: (curr && curr.totalScore) || 0,
+            songsCount: (curr && curr.songsCount) || 0,
+            lastParty: party,
+            updatedAt: Date.now()
+          };
+        }).catch(() => {});
 
         listenToCurrentPartyRanking(newPartyId);
       } catch (err) {
         console.error("Erro ao abrir festa:", err);
-        alert('Erro ao salvar a festa no Firebase: ' + err.message);
+        alert('Erro ao salvar a festa: ' + err.message);
       }
     };
 
@@ -1089,25 +1055,27 @@
       showMobileScreen('hub');
       listenToCurrentPartyRanking(pId);
 
-      addDoc(collection(db, "visitors"), {
+      push(ref(rtdb, 'visitors'), {
         name: nick,
         party: activePartyName,
         partyId: pId,
-        createdAt: serverTimestamp()
+        createdAt: Date.now()
       }).catch(() => {});
 
-      setDoc(doc(db, "parties", pId, "participants", slugify(nick)), {
+      runTransaction(ref(rtdb, `partyParticipants/${pId}/${slugify(nick)}`), (curr) => ({
         name: nick,
-        totalScore: 0,
-        songsCount: 0,
-        updatedAt: serverTimestamp()
-      }, { merge: true }).catch(() => {});
+        totalScore: (curr && curr.totalScore) || 0,
+        songsCount: (curr && curr.songsCount) || 0,
+        updatedAt: Date.now()
+      })).catch(() => {});
 
-      setDoc(doc(db, "participants", slugify(nick)), {
+      runTransaction(ref(rtdb, `participants/${slugify(nick)}`), (curr) => ({
         name: nick,
+        totalScore: (curr && curr.totalScore) || 0,
+        songsCount: (curr && curr.songsCount) || 0,
         lastParty: activePartyName,
-        updatedAt: serverTimestamp()
-      }, { merge: true }).catch(() => {});
+        updatedAt: Date.now()
+      })).catch(() => {});
     };
 
     window.handleSearchTyping = (val) => {
@@ -1158,31 +1126,33 @@
 
     async function launchSongOnTV(song) {
       const pId = activePartyId || 'default';
-      writeDocRest('state/nowPlaying', {
+      await set(ref(rtdb, 'state/nowPlaying'), {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
         score: 0,
         partyId: pId,
         startedAt: Date.now()
-      }).catch(() => {});
-      addDoc(collection(db, "songsHistory"), {
+      });
+      push(ref(rtdb, 'songsHistory'), {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
         partyId: pId,
-        createdAt: serverTimestamp()
+        createdAt: Date.now()
       }).catch(() => {});
-      setDoc(doc(db, "parties", pId, "participants", slugify(song.singer)), {
+      runTransaction(ref(rtdb, `partyParticipants/${pId}/${slugify(song.singer)}`), (curr) => ({
         name: song.singer,
-        songsCount: increment(1),
-        updatedAt: serverTimestamp()
-      }, { merge: true }).catch(() => {});
-      setDoc(doc(db, "participants", slugify(song.singer)), {
+        totalScore: (curr && curr.totalScore) || 0,
+        songsCount: ((curr && curr.songsCount) || 0) + 1,
+        updatedAt: Date.now()
+      })).catch(() => {});
+      runTransaction(ref(rtdb, `participants/${slugify(song.singer)}`), (curr) => ({
         name: song.singer,
-        songsCount: increment(1),
-        updatedAt: serverTimestamp()
-      }, { merge: true }).catch(() => {});
+        totalScore: (curr && curr.totalScore) || 0,
+        songsCount: ((curr && curr.songsCount) || 0) + 1,
+        updatedAt: Date.now()
+      })).catch(() => {});
     }
 
     window.startSongNow = async () => {
@@ -1195,12 +1165,12 @@
 
       try {
         if (currentSongActive && currentSongActive.videoId) {
-          await addDoc(collection(db, "queue"), {
+          await push(ref(rtdb, 'queue'), {
             videoId: song.videoId,
             title: song.title,
             singer: song.singer,
             partyId: activePartyId || 'default',
-            createdAt: serverTimestamp()
+            createdAt: Date.now()
           });
           alert(`Outro cantor acabou de entrar no palco! "${song.title}" foi para a fila de espera.`);
           return;
@@ -1215,36 +1185,38 @@
       if (mode) return;
       const nextSong = getNextSongFromQueue();
       if (nextSong) {
-        await deleteDoc(doc(db, "queue", nextSong.id)).catch(() => {});
+        await remove(ref(rtdb, `queue/${nextSong.id}`)).catch(() => {});
         await launchSongOnTV(nextSong);
       } else {
-        writeDocRest('state/nowPlaying', { videoId: null, startedAt: null }).catch(() => {});
-        writeDocRest('state/party', { status: 'finished' }).catch(() => {});
+        await set(ref(rtdb, 'state/nowPlaying'), null).catch(() => {});
+        await set(ref(rtdb, 'state/party/status'), 'finished').catch(() => {});
       }
     };
 
     window.sendEmoji = async (emoji, points) => {
-      writeDocRest('state/reaction', { emoji, points, ts: Date.now() }).catch(() => {});
-      updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
+      set(ref(rtdb, 'state/reaction'), { emoji, points, ts: Date.now() }).catch(() => {});
+      runTransaction(ref(rtdb, 'state/nowPlaying/score'), (curr) => (curr || 0) + points).catch(() => {});
       if (currentSongActive && currentSongActive.singer) {
         const sName = currentSongActive.singer;
         const pId = activePartyId || 'default';
-        setDoc(doc(db, "parties", pId, "participants", slugify(sName)), {
+        runTransaction(ref(rtdb, `partyParticipants/${pId}/${slugify(sName)}`), (curr) => ({
           name: sName,
-          totalScore: increment(points),
-          updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
-        setDoc(doc(db, "participants", slugify(sName)), {
+          totalScore: ((curr && curr.totalScore) || 0) + points,
+          songsCount: (curr && curr.songsCount) || 0,
+          updatedAt: Date.now()
+        })).catch(() => {});
+        runTransaction(ref(rtdb, `participants/${slugify(sName)}`), (curr) => ({
           name: sName,
-          totalScore: increment(points),
-          updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
+          totalScore: ((curr && curr.totalScore) || 0) + points,
+          songsCount: (curr && curr.songsCount) || 0,
+          updatedAt: Date.now()
+        })).catch(() => {});
       }
     };
 
     window.sendCommand = async (type) => {
       if (!isCurrentUserSinging()) return;
-      writeDocRest('state/command', { type, ts: Date.now() }).catch(() => {});
+      set(ref(rtdb, 'state/command'), { type, ts: Date.now() }).catch(() => {});
     };
 
     // ================= RENDERIZAÇÃO DE FESTAS ATIVAS NO ADMIN =================
@@ -1281,58 +1253,50 @@
       }
     }
 
-    // Grava via REST API direto no servidor (não trava nunca!)
     window.endPartyAndClearAll = async (targetPartyId) => {
       const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
       const now = Date.now();
-      setAdminStatus(`⏳ Encerrando festa no servidor (${pId})...`, 'info');
+      setAdminStatus(`⏳ Encerrando festa (${pId})...`, 'info');
 
       try {
-        await Promise.all([
-          writeDocRest('state/party', {
-            status: 'waiting',
-            partyId: null,
-            name: null,
-            host: null,
-            lastEndedPartyId: pId,
-            endedAt: now
-          }),
-          writeDocRest('state/nowPlaying', {
-            videoId: null, title: null, singer: null, score: 0, startedAt: null
-          }),
-          writeDocRest('state/reaction', { emoji: null, points: 0, ts: 0 }),
-          writeDocRest('state/command', { type: null, ts: 0 })
-        ]);
+        await set(ref(rtdb, 'state/party'), {
+          status: 'waiting',
+          partyId: null,
+          name: null,
+          host: null,
+          lastEndedPartyId: pId,
+          endedAt: now
+        });
+
+        await set(ref(rtdb, 'state/nowPlaying'), null);
+        await remove(ref(rtdb, 'queue'));
+        if (pId && pId !== 'all') {
+          await remove(ref(rtdb, `partyParticipants/${pId}`)).catch(() => {});
+        }
 
         localStorage.removeItem('misa_party_id');
         currentPartyDocData = { status: 'waiting', partyId: null, endedAt: now };
         renderAdminActiveParties(currentPartyDocData);
         document.getElementById('adm-stat-party').textContent = 'Aguardando';
-        setAdminStatus(`✅ Festa (${pId}) encerrada no servidor Firebase! Mesmo com Ctrl+F5 não volta mais.`, 'success');
-
-        getDocs(collection(db, "queue")).then((qSnap) => {
-          qSnap.docs.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
-        }).catch(() => {});
-
-        if (pId && pId !== 'all') {
-          getDocs(collection(db, "parties", pId, "participants")).then((pSnap) => {
-            pSnap.docs.forEach(d => deleteDoc(doc(db, "parties", pId, "participants", d.id)).catch(() => {}));
-          }).catch(() => {});
-        }
+        setAdminStatus(`✅ Festa (${pId}) encerrada com sucesso! Pode dar Ctrl+F5 que não volta mais.`, 'success');
 
         if (window.caches) {
           caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(() => {}))).catch(() => {});
         }
       } catch (err) {
-        console.error('Erro real ao encerrar festa:', err);
-        setAdminStatus(`❌ ERRO NO SERVIDOR: ${err.message}`, 'error');
+        console.error('Erro ao encerrar festa:', err);
+        setAdminStatus(`❌ ERRO: ${err.message}`, 'error');
       }
     };
 
-    // ================= LISTENERS EM TEMPO REAL =================
+    // ================= LISTENERS EM TEMPO REAL (RTDB) =================
 
-    onSnapshot(query(collection(db, "queue"), orderBy("createdAt", "asc")), (snap) => {
-      queueData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    onValue(ref(rtdb, 'queue'), (snap) => {
+      const val = snap.val() || {};
+      queueData = Object.entries(val)
+        .map(([id, data]) => ({ id, ...data }))
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
       document.getElementById('tv-footer-queue').textContent = `Fila: ${queueData.length}`;
       document.getElementById('tv-waiting-queue-count').textContent = queueData.length;
       document.getElementById('mob-queue-count').textContent = queueData.length;
@@ -1341,8 +1305,9 @@
       if (mode === 'admin') renderAdminActiveParties(currentPartyDocData);
     });
 
-    onSnapshot(query(collection(db, "songsHistory"), orderBy("createdAt", "desc")), (snap) => {
-      songsHistoryAll = snap.docs.map(d => d.data());
+    onValue(ref(rtdb, 'songsHistory'), (snap) => {
+      const val = snap.val() || {};
+      songsHistoryAll = Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       const tally = {};
       songsHistoryAll.forEach(s => {
         if (!tally[s.title]) tally[s.title] = { title: s.title, videoId: s.videoId, count: 0 };
@@ -1350,7 +1315,7 @@
       });
       topSongsCache = Object.values(tally).sort((a, b) => b.count - a.count).slice(0, 6);
       if (mode === 'admin') {
-        document.getElementById('adm-stat-songs').textContent = snap.size;
+        document.getElementById('adm-stat-songs').textContent = songsHistoryAll.length;
         document.getElementById('adm-top-songs').innerHTML = topSongsCache.length
           ? topSongsCache.map((s, i) => `
             <li class="flex items-center justify-between gap-2 bg-black/35 border border-white/10 rounded-xl px-3 py-2">
@@ -1361,10 +1326,10 @@
       }
     });
 
-    onSnapshot(collection(db, "participants"), (snap) => {
+    onValue(ref(rtdb, 'participants'), (snap) => {
       if (mode !== 'admin') return;
-      const list = snap.docs.map(d => d.data())
-        .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+      const val = snap.val() || {};
+      const list = Object.values(val).sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
       const medals = ['🥇', '🥈', '🥉'];
       const admTable = document.getElementById('adm-alltime-table');
       if (admTable) {
@@ -1378,13 +1343,17 @@
       }
     });
 
-    onSnapshot(doc(db, "state", "party"), (snap) => {
-      if (!snap.exists()) return;
-      const p = snap.data();
+    onValue(ref(rtdb, 'state/party'), (snap) => {
+      const p = snap.val();
       currentPartyDocData = p;
 
       if (mode === 'admin') {
         renderAdminActiveParties(p);
+      }
+
+      if (!p) {
+        document.getElementById('adm-stat-party').textContent = 'Aguardando';
+        return;
       }
 
       const partyEndedByAdmin = p.status === 'waiting' && p.endedAt;
@@ -1428,9 +1397,8 @@
       }
     });
 
-    onSnapshot(doc(db, "state", "nowPlaying"), (snap) => {
-      if (!snap.exists()) return;
-      const data = snap.data();
+    onValue(ref(rtdb, 'state/nowPlaying'), (snap) => {
+      const data = snap.val() || {};
       currentSongActive = data.videoId ? data : null;
       updateTvNextSingerDisplay();
 
@@ -1468,9 +1436,9 @@
       }
     });
 
-    onSnapshot(doc(db, "state", "reaction"), (snap) => {
-      if (!snap.exists() || mode) return;
-      const d = snap.data();
+    onValue(ref(rtdb, 'state/reaction'), (snap) => {
+      const d = snap.val();
+      if (!d || mode) return;
       if (d.ts && d.ts > lastEmojiTs) {
         lastEmojiTs = d.ts;
         const el = document.createElement('div');
@@ -1482,9 +1450,9 @@
       }
     });
 
-    onSnapshot(doc(db, "state", "command"), (snap) => {
-      if (!snap.exists() || mode) return;
-      const d = snap.data();
+    onValue(ref(rtdb, 'state/command'), (snap) => {
+      const d = snap.val();
+      if (!d || mode) return;
       if (d.ts && d.ts > lastCommandTs && window.ytPlayer && window.isPlayerReady) {
         lastCommandTs = d.ts;
         if (d.type === 'toggle_pause') {
@@ -1507,7 +1475,7 @@
     window.adminSignOut = () => signOut(auth);
     window.showPodiumOnTV = async () => {
       try {
-        await writeDocRest('state/party', { status: 'finished' });
+        await set(ref(rtdb, 'state/party/status'), 'finished');
         setAdminStatus('🏆 Pódio exibido na TV!', 'success');
       } catch (err) {
         setAdminStatus(`❌ Erro ao exibir pódio: ${err.message}`, 'error');
@@ -1523,15 +1491,17 @@
     });
 
     function loadAdminVisitsChart() {
-      onSnapshot(query(collection(db, "visitors"), orderBy("createdAt", "desc")), (snap) => {
-        document.getElementById('adm-stat-visitors').textContent = snap.size;
+      onValue(ref(rtdb, 'visitors'), (snap) => {
+        const val = snap.val() || {};
+        const list = Object.values(val);
+        document.getElementById('adm-stat-visitors').textContent = list.length;
         const countsByDay = {};
-        snap.docs.forEach(d => {
-          const dt = d.data().createdAt ? d.data().createdAt.toDate() : new Date();
+        list.forEach(item => {
+          const dt = item.createdAt ? new Date(item.createdAt) : new Date();
           const day = dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
           countsByDay[day] = (countsByDay[day] || 0) + 1;
         });
-        const labels = Object.keys(countsByDay).reverse();
+        const labels = Object.keys(countsByDay);
         const data = labels.map(l => countsByDay[l]);
         const ctx = document.getElementById('visits-chart').getContext('2d');
         if (visitsChart) visitsChart.destroy();
