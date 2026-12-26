@@ -608,7 +608,7 @@
     let qrSmallGeneratedFor = null;
     let partyParticipantsUnsub = null;
     let listeningPartyId = null;
-    let isIgnoringFinished = false; // Trava anti-looping da tela de Ranking
+    let isIgnoringFinished = false;
 
     if (mode === 'admin') {
       document.getElementById('mode-admin').classList.remove('hidden');
@@ -680,7 +680,6 @@
       }
     }
 
-    // Botão "Quero essa" — instantâneo quando palco está livre
     window.handleSelectSongClick = async (btn) => {
       if (!btn) return;
       const videoId = btn.getAttribute('data-video-id');
@@ -899,7 +898,6 @@
       window.location.href = window.location.origin + window.location.pathname + '?modo=controle';
     };
 
-    // CORRIGIDO: Não recarrega a página antes de gravar no Firestore (elimina o looping!)
     window.startFreshPartyFromTV = async () => {
       isIgnoringFinished = true;
       localStorage.removeItem('misa_party_id');
@@ -925,12 +923,12 @@
           host: null,
           endedAt: Date.now(),
           updatedAt: serverTimestamp()
-        }, { merge: true });
+        });
         await setDoc(doc(db, "state", "nowPlaying"), {
           videoId: null, title: null, singer: null, score: 0, startedAt: null
-        }, { merge: true });
+        });
       } catch (e) {
-        console.warn('Aviso ao limpar estado da festa:', e);
+        alert('Erro ao resetar festa no Firebase: ' + (e.code || e.message));
       }
     };
 
@@ -988,6 +986,7 @@
       `;
     }
 
+    // CORRIGIDO: Grava state/party PRIMEIRO e avisa se houver erro real do Firebase
     window.openParty = async () => {
       const nick = document.getElementById('setup-nickname').value.trim();
       const party = document.getElementById('setup-party').value.trim() || 'Festa de Fim de Ano';
@@ -1008,9 +1007,6 @@
       showMobileScreen('hub');
 
       try {
-        const oldQueue = await getDocs(collection(db, "queue"));
-        oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
-
         await setDoc(doc(db, "state", "party"), {
           status: "active",
           partyId: newPartyId,
@@ -1022,20 +1018,27 @@
           updatedAt: serverTimestamp()
         });
 
-        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, title: null, singer: null, score: 0, startedAt: null });
-        await addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() });
+        await setDoc(doc(db, "state", "nowPlaying"), {
+          videoId: null, title: null, singer: null, score: 0, startedAt: null
+        });
 
-        await setDoc(doc(db, "parties", newPartyId, "participants", slugify(nick)), {
+        // Limpa fila antiga e registra visitante em segundo plano
+        getDocs(collection(db, "queue")).then((oldQueue) => {
+          oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
+        }).catch(() => {});
+
+        addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() }).catch(() => {});
+        setDoc(doc(db, "parties", newPartyId, "participants", slugify(nick)), {
           name: nick, totalScore: 0, songsCount: 0, updatedAt: serverTimestamp()
         }, { merge: true }).catch(() => {});
-
-        await setDoc(doc(db, "participants", slugify(nick)), {
+        setDoc(doc(db, "participants", slugify(nick)), {
           name: nick, lastParty: party, updatedAt: serverTimestamp()
         }, { merge: true }).catch(() => {});
 
         listenToCurrentPartyRanking(newPartyId);
       } catch (err) {
         console.error("Erro ao abrir festa:", err);
+        alert('Erro ao salvar a festa no Firebase: ' + (err.code || err.message) + '\nVerifique as Regras de Segurança do Firestore.');
       }
     };
 
@@ -1249,48 +1252,49 @@
       }
     }
 
-    window.endPartyAndClearAll = (targetPartyId) => {
+    // CORRIGIDO: Espera o Firestore confirmar e mostra erro real se for bloqueado pelas Regras
+    window.endPartyAndClearAll = async (targetPartyId) => {
       const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
       const now = Date.now();
+      setAdminStatus(`⏳ Gravando encerramento no Firebase (${pId})...`, 'info');
 
-      setDoc(doc(db, "state", "party"), {
-        status: "waiting",
-        partyId: null,
-        name: null,
-        host: null,
-        lastEndedPartyId: pId,
-        endedAt: now,
-        updatedAt: serverTimestamp()
-      }).catch((err) => {
-        console.error('Erro em state/party:', err);
-        setAdminStatus(`❌ Erro de permissão no Firestore: ${err.code || err.message}`, 'error');
-      });
+      try {
+        await setDoc(doc(db, "state", "party"), {
+          status: "waiting",
+          partyId: null,
+          name: null,
+          host: null,
+          lastEndedPartyId: pId,
+          endedAt: now,
+          updatedAt: serverTimestamp()
+        });
 
-      setDoc(doc(db, "state", "nowPlaying"), {
-        videoId: null, title: null, singer: null, score: 0, startedAt: null
-      }).catch(() => {});
+        await setDoc(doc(db, "state", "nowPlaying"), {
+          videoId: null, title: null, singer: null, score: 0, startedAt: null
+        });
 
-      setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 }).catch(() => {});
-      setDoc(doc(db, "state", "command"), { type: null, ts: 0 }).catch(() => {});
+        localStorage.removeItem('misa_party_id');
+        currentPartyDocData = { status: 'waiting', partyId: null, endedAt: now };
+        renderAdminActiveParties(currentPartyDocData);
+        document.getElementById('adm-stat-party').textContent = 'Aguardando';
+        setAdminStatus(`✅ Festa (${pId}) encerrada no Firebase! Mesmo dando Ctrl+F5 não volta mais.`, 'success');
 
-      localStorage.removeItem('misa_party_id');
-      currentPartyDocData = { status: 'waiting', partyId: null, endedAt: now };
-      renderAdminActiveParties(currentPartyDocData);
-      document.getElementById('adm-stat-party').textContent = 'Aguardando';
-      setAdminStatus(`✅ Comando de encerramento enviado para a festa (${pId})! TV e celulares resetados.`, 'success');
-
-      getDocs(collection(db, "queue")).then((qSnap) => {
-        qSnap.docs.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
-      }).catch(() => {});
-
-      if (pId && pId !== 'all') {
-        getDocs(collection(db, "parties", pId, "participants")).then((pSnap) => {
-          pSnap.docs.forEach(d => deleteDoc(doc(db, "parties", pId, "participants", d.id)).catch(() => {}));
+        getDocs(collection(db, "queue")).then((qSnap) => {
+          qSnap.docs.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
         }).catch(() => {});
-      }
 
-      if (window.caches) {
-        caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(() => {}))).catch(() => {});
+        if (pId && pId !== 'all') {
+          getDocs(collection(db, "parties", pId, "participants")).then((pSnap) => {
+            pSnap.docs.forEach(d => deleteDoc(doc(db, "parties", pId, "participants", d.id)).catch(() => {}));
+          }).catch(() => {});
+        }
+
+        if (window.caches) {
+          caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(() => {}))).catch(() => {});
+        }
+      } catch (err) {
+        console.error('Erro real ao encerrar festa:', err);
+        setAdminStatus(`❌ NÃO SALVOU NO FIREBASE: ${err.code || err.message} — Verifique as Regras do Firestore!`, 'error');
       }
     };
 
@@ -1471,8 +1475,12 @@
     };
     window.adminSignOut = () => signOut(auth);
     window.showPodiumOnTV = async () => {
-      setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true }).catch(() => {});
-      setAdminStatus('🏆 Pódio exibido na TV!', 'success');
+      try {
+        await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
+        setAdminStatus('🏆 Pódio exibido na TV!', 'success');
+      } catch (err) {
+        setAdminStatus(`❌ Erro ao exibir pódio: ${err.code || err.message}`, 'error');
+      }
     };
 
     onAuthStateChanged(auth, (user) => {
