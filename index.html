@@ -551,7 +551,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, setDoc, serverTimestamp, updateDoc, increment, getDocs }
+    import { initializeFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, setDoc, serverTimestamp, updateDoc, increment, getDocs }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const YOUTUBE_API_KEY = "AIzaSyA8xLv7OKYDnF0-gliJmvI1m_3zB6uP8i4";
@@ -569,7 +569,8 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
+    // Long polling evita que setDoc/onSnapshot fiquem travados em "Encerrando..."
+    const db = initializeFirestore(app, { experimentalForceLongPolling: true });
 
     const logoHTML = document.getElementById('logo-template').innerHTML;
     document.querySelectorAll('.logo-slot').forEach(el => el.innerHTML = logoHTML);
@@ -679,7 +680,7 @@
       }
     }
 
-    // Botão "Quero essa" — sem timeout artificial
+    // Botão "Quero essa" — instantâneo quando palco está livre
     window.handleSelectSongClick = async (btn) => {
       if (!btn) return;
       const videoId = btn.getAttribute('data-video-id');
@@ -898,8 +899,8 @@
       window.location.href = window.location.origin + window.location.pathname + '?modo=controle';
     };
     window.startFreshPartyFromTV = async () => {
-      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null, name: null, endedAt: Date.now() }, { merge: true }).catch(() => {});
-      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true }).catch(() => {});
+      setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null, name: null, endedAt: Date.now() }, { merge: true }).catch(() => {});
+      setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true }).catch(() => {});
       window.location.reload();
     };
 
@@ -987,6 +988,7 @@
           host: nick,
           withScore: scoreMode,
           lastEndedPartyId: null,
+          endedAt: null,
           updatedAt: serverTimestamp()
         });
 
@@ -1094,14 +1096,14 @@
 
     async function launchSongOnTV(song) {
       const pId = activePartyId || 'default';
-      await setDoc(doc(db, "state", "nowPlaying"), {
+      setDoc(doc(db, "state", "nowPlaying"), {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
         score: 0,
         partyId: pId,
         startedAt: Date.now()
-      });
+      }).catch(() => {});
       addDoc(collection(db, "songsHistory"), {
         videoId: song.videoId,
         title: song.title,
@@ -1154,14 +1156,14 @@
         await deleteDoc(doc(db, "queue", nextSong.id)).catch(() => {});
         await launchSongOnTV(nextSong);
       } else {
-        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
-        await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
+        setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }).catch(() => {});
+        setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true }).catch(() => {});
       }
     };
 
     window.sendEmoji = async (emoji, points) => {
-      await setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() }).catch(() => {});
-      await updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
+      setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() }).catch(() => {});
+      updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
       if (currentSongActive && currentSongActive.singer) {
         const sName = currentSongActive.singer;
         const pId = activePartyId || 'default';
@@ -1180,7 +1182,7 @@
 
     window.sendCommand = async (type) => {
       if (!isCurrentUserSinging()) return;
-      await setDoc(doc(db, "state", "command"), { type, ts: Date.now() }).catch(() => {});
+      setDoc(doc(db, "state", "command"), { type, ts: Date.now() }).catch(() => {});
     };
 
     // ================= RENDERIZAÇÃO DE FESTAS ATIVAS NO ADMIN =================
@@ -1217,59 +1219,53 @@
       }
     }
 
-    // Sem timeout artificial de 5000ms — grava em paralelo e atualiza imediatamente
-    window.endPartyAndClearAll = async (targetPartyId) => {
+    // Dispara imediatamente e não trava aguardando confirmação WebSocket
+    window.endPartyAndClearAll = (targetPartyId) => {
       const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
-      setAdminStatus(`⏳ Encerrando festa (${pId})...`, 'info');
+      const now = Date.now();
 
-      try {
-        await Promise.all([
-          setDoc(doc(db, "state", "party"), {
-            status: "waiting",
-            partyId: null,
-            name: null,
-            host: null,
-            lastEndedPartyId: pId,
-            endedAt: Date.now(),
-            updatedAt: serverTimestamp()
-          }),
-          setDoc(doc(db, "state", "nowPlaying"), {
-            videoId: null, title: null, singer: null, score: 0, startedAt: null
-          }),
-          setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 }),
-          setDoc(doc(db, "state", "command"), { type: null, ts: 0 })
-        ]);
-      } catch (err) {
-        console.error('Erro ao encerrar festa:', err);
-        setAdminStatus(`❌ Erro do Firestore: ${err.code || err.message}`, 'error');
-        return;
-      }
+      // 1. Dispara a atualização no Firestore (otimista imediata + envio por long polling)
+      setDoc(doc(db, "state", "party"), {
+        status: "waiting",
+        partyId: null,
+        name: null,
+        host: null,
+        lastEndedPartyId: pId,
+        endedAt: now,
+        updatedAt: serverTimestamp()
+      }).catch((err) => {
+        console.error('Erro em state/party:', err);
+        setAdminStatus(`❌ Erro de permissão no Firestore: ${err.code || err.message}`, 'error');
+      });
 
-      // Limpa fila e participantes em segundo plano
-      try {
-        const qSnap = await getDocs(collection(db, "queue"));
-        await Promise.allSettled(qSnap.docs.map(d => deleteDoc(doc(db, "queue", d.id))));
+      setDoc(doc(db, "state", "nowPlaying"), {
+        videoId: null, title: null, singer: null, score: 0, startedAt: null
+      }).catch(() => {});
 
-        if (pId && pId !== 'all') {
-          const pSnap = await getDocs(collection(db, "parties", pId, "participants"));
-          await Promise.allSettled(pSnap.docs.map(d => deleteDoc(doc(db, "parties", pId, "participants", d.id))));
-        }
-      } catch (err) {
-        console.warn('Aviso ao limpar subcoleções:', err);
-      }
+      setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 }).catch(() => {});
+      setDoc(doc(db, "state", "command"), { type: null, ts: 0 }).catch(() => {});
 
+      // 2. Atualiza a tela do Admin imediatamente
       localStorage.removeItem('misa_party_id');
-      if (window.caches) {
-        try {
-          const keys = await caches.keys();
-          await Promise.allSettled(keys.map(k => caches.delete(k)));
-        } catch (e) {}
-      }
-
-      currentPartyDocData = { status: 'waiting', partyId: null };
+      currentPartyDocData = { status: 'waiting', partyId: null, endedAt: now };
       renderAdminActiveParties(currentPartyDocData);
       document.getElementById('adm-stat-party').textContent = 'Aguardando';
-      setAdminStatus('✅ Festa encerrada com sucesso na TV e nos celulares conectados! Cache e dados limpos.', 'success');
+      setAdminStatus(`✅ Comando de encerramento enviado para a festa (${pId})! TV e celulares resetados.`, 'success');
+
+      // 3. Limpa fila, participantes e cache em segundo plano
+      getDocs(collection(db, "queue")).then((qSnap) => {
+        qSnap.docs.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
+      }).catch(() => {});
+
+      if (pId && pId !== 'all') {
+        getDocs(collection(db, "parties", pId, "participants")).then((pSnap) => {
+          pSnap.docs.forEach(d => deleteDoc(doc(db, "parties", pId, "participants", d.id)).catch(() => {}));
+        }).catch(() => {});
+      }
+
+      if (window.caches) {
+        caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(() => {}))).catch(() => {});
+      }
     };
 
     // ================= LISTENERS EM TEMPO REAL =================
@@ -1447,7 +1443,7 @@
     };
     window.adminSignOut = () => signOut(auth);
     window.showPodiumOnTV = async () => {
-      await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
+      setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true }).catch(() => {});
       setAdminStatus('🏆 Pódio exibido na TV!', 'success');
     };
 
