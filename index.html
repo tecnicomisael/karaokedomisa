@@ -640,13 +640,6 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
-    function withTimeout(promise, ms = 5000) {
-      return Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo esgotado ao conectar com o Firebase (' + ms + 'ms)')), ms))
-      ]);
-    }
-
     function setAdminStatus(msg, type = 'info') {
       const bar = document.getElementById('adm-status-bar');
       if (!bar) return;
@@ -686,7 +679,7 @@
       }
     }
 
-    // Botão "Quero essa" — instantâneo quando o palco está livre, timeout seguro quando vai para fila
+    // Botão "Quero essa" — sem timeout artificial
     window.handleSelectSongClick = async (btn) => {
       if (!btn) return;
       const videoId = btn.getAttribute('data-video-id');
@@ -720,19 +713,19 @@
       btn.textContent = 'Enviando...';
 
       try {
-        await withTimeout(addDoc(collection(db, "queue"), {
+        await addDoc(collection(db, "queue"), {
           videoId,
           title,
           singer,
           partyId: activePartyId || 'default',
           createdAt: serverTimestamp()
-        }), 4000);
+        });
         document.getElementById('mob-search-input').value = '';
         alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})`);
         showMobileScreen('stage');
       } catch (err) {
         console.error('Erro ao adicionar na fila:', err);
-        alert('Erro ou demora ao adicionar música na fila. Tente novamente.');
+        alert('Erro ao adicionar música na fila: ' + (err.code || err.message));
       } finally {
         btn.disabled = false;
         btn.textContent = originalText;
@@ -1224,31 +1217,31 @@
       }
     }
 
-    // Sem confirm() bloqueante + feedback ao vivo + timeout de segurança
+    // Sem timeout artificial de 5000ms — grava em paralelo e atualiza imediatamente
     window.endPartyAndClearAll = async (targetPartyId) => {
       const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
-      setAdminStatus(`⏳ Encerrando festa (${pId}) no Firestore...`, 'info');
+      setAdminStatus(`⏳ Encerrando festa (${pId})...`, 'info');
 
       try {
-        await withTimeout(setDoc(doc(db, "state", "party"), {
-          status: "waiting",
-          partyId: null,
-          name: null,
-          host: null,
-          lastEndedPartyId: pId,
-          endedAt: Date.now(),
-          updatedAt: serverTimestamp()
-        }), 5000);
-
-        await withTimeout(setDoc(doc(db, "state", "nowPlaying"), {
-          videoId: null, title: null, singer: null, score: 0, startedAt: null
-        }), 5000);
-
-        await setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 }).catch(() => {});
-        await setDoc(doc(db, "state", "command"), { type: null, ts: 0 }).catch(() => {});
+        await Promise.all([
+          setDoc(doc(db, "state", "party"), {
+            status: "waiting",
+            partyId: null,
+            name: null,
+            host: null,
+            lastEndedPartyId: pId,
+            endedAt: Date.now(),
+            updatedAt: serverTimestamp()
+          }),
+          setDoc(doc(db, "state", "nowPlaying"), {
+            videoId: null, title: null, singer: null, score: 0, startedAt: null
+          }),
+          setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 }),
+          setDoc(doc(db, "state", "command"), { type: null, ts: 0 })
+        ]);
       } catch (err) {
         console.error('Erro ao encerrar festa:', err);
-        setAdminStatus(`❌ Falha ao gravar no Firestore: ${err.code || err.message}. Verifique as Regras de Segurança do Firebase.`, 'error');
+        setAdminStatus(`❌ Erro do Firestore: ${err.code || err.message}`, 'error');
         return;
       }
 
