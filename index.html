@@ -617,9 +617,29 @@
       new QRCode(document.getElementById('tv-qr-big'), { text: qrCreateUrl, width: 220, height: 220 });
     }
 
+    function escapeAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
     function slugify(name) {
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
+
+    // Listener global para o botão "Quero essa" — funciona com qualquer título (aspas, apóstrofos, barras, emojis)
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn-select-song');
+      if (!btn) return;
+      const videoId = btn.dataset.videoId;
+      const title = btn.dataset.title || 'Música';
+      if (videoId) {
+        window.selectSong(videoId, title);
+      }
+    });
 
     function renderMobileQueueList() {
       const mobList = document.getElementById('mob-queue-list');
@@ -632,11 +652,11 @@
             return `
             <li class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3 py-2">
               <div class="min-w-0 flex-1">
-                <p class="font-bold truncate">${i + 1}. ${s.title}</p>
-                <p class="text-[10px] text-yellow-300 truncate">🎤 ${s.singer}${isMine ? ' (Você)' : ''}</p>
+                <p class="font-bold truncate">${i + 1}. ${escapeAttr(s.title)}</p>
+                <p class="text-[10px] text-yellow-300 truncate">🎤 ${escapeAttr(s.singer)}${isMine ? ' (Você)' : ''}</p>
               </div>
               ${isMine ? `
-                <button onclick="removeOwnSongFromQueue('${s.id}')" title="Apagar minha música"
+                <button type="button" onclick="removeOwnSongFromQueue('${s.id}')" title="Apagar minha música"
                   class="shrink-0 w-8 h-8 rounded-lg bg-red-500/15 border border-red-500/35 text-red-400 hover:bg-red-500/30 active:scale-90 flex items-center justify-center text-sm transition">
                   🗑️
                 </button>` : ''}
@@ -681,7 +701,7 @@
           mobRank.innerHTML = list.length
             ? list.slice(0, 8).map((p, i) => `
               <li class="flex items-center justify-between bg-black/30 rounded-xl px-3 py-2">
-                <span class="font-bold truncate">${medals[i] || `#${i + 1}`} ${p.name}</span>
+                <span class="font-bold truncate">${medals[i] || `#${i + 1}`} ${escapeAttr(p.name)}</span>
                 <span class="text-yellow-300 font-extrabold">${p.totalScore || 0} pts</span>
               </li>`).join('')
             : `<li class="text-zinc-400">Ninguém pontuou nesta festa ainda.</li>`;
@@ -692,7 +712,7 @@
           podium.innerHTML = list.length
             ? list.slice(0, 8).map((p, i) => `
               <div class="flex items-center justify-between px-6 py-4 rounded-2xl ${i === 0 ? 'bg-yellow-400/20 border-2 border-yellow-400 text-xl' : 'festive-card text-base'}">
-                <span class="font-extrabold">${medals[i] || `#${i + 1}`} ${p.name}</span>
+                <span class="font-extrabold">${medals[i] || `#${i + 1}`} ${escapeAttr(p.name)}</span>
                 <span class="font-black text-yellow-300">${p.totalScore || 0} pts <span class="text-xs font-normal text-amber-100/70">(${p.songsCount || 0} mús.)</span></span>
               </div>`).join('')
             : `<p class="text-amber-100/70">Nenhum participante pontuou nesta festa.</p>`;
@@ -830,11 +850,13 @@
         ${topSongsCache.map(s => `
           <div class="flex items-center justify-between gap-3 festive-card rounded-2xl p-3">
             <div class="min-w-0">
-              <p class="text-xs font-bold line-clamp-1">${s.title}</p>
+              <p class="text-xs font-bold line-clamp-1">${escapeAttr(s.title)}</p>
               <p class="text-[10px] text-amber-200/80">${s.count}x cantada</p>
             </div>
-            <button onclick="selectSong('${s.videoId}', \`${s.title.replace(/`/g, '').replace(/"/g, '&quot;')}\`)"
-              class="px-3 py-1.5 rounded-full border border-yellow-400 text-yellow-300 text-[11px] font-extrabold whitespace-nowrap hover:bg-yellow-400 hover:text-zinc-950 transition">
+            <button type="button"
+              class="btn-select-song px-3 py-1.5 rounded-full border border-yellow-400 text-yellow-300 text-[11px] font-extrabold whitespace-nowrap hover:bg-yellow-400 hover:text-zinc-950 transition"
+              data-video-id="${escapeAttr(s.videoId)}"
+              data-title="${escapeAttr(s.title)}">
               Quero essa
             </button>
           </div>
@@ -855,7 +877,6 @@
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = party;
 
-      // Abre a tela imediatamente para não travar em redes lentas
       showMobileScreen('hub');
 
       try {
@@ -888,7 +909,6 @@
       }
     };
 
-    // CORRIGIDO: entra na festa imediatamente sem travar em erro do Firestore
     window.joinExistingParty = async () => {
       const nickInput = document.getElementById('join-nickname');
       const nick = nickInput ? nickInput.value.trim() : '';
@@ -901,11 +921,9 @@
       const pId = activePartyId || urlPartyId || 'default';
       activePartyId = pId;
 
-      // Troca de tela imediatamente ao clicar!
       showMobileScreen('hub');
       listenToCurrentPartyRanking(pId);
 
-      // Gravações no Firebase com try/catch individual para nunca travar o botão
       try {
         await addDoc(collection(db, "visitors"), {
           name: nick,
@@ -954,13 +972,15 @@
         }
         div.innerHTML = data.items.map(item => `
           <div class="flex items-center gap-3 festive-card rounded-2xl p-2.5">
-            <img src="${item.snippet.thumbnails.default.url}" class="w-16 h-12 rounded-xl object-cover shrink-0" />
+            <img src="${escapeAttr(item.snippet.thumbnails.default.url)}" class="w-16 h-12 rounded-xl object-cover shrink-0" />
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-bold line-clamp-2">${item.snippet.title}</p>
-              <p class="text-[10px] text-zinc-400 truncate">${item.snippet.channelTitle}</p>
+              <p class="text-xs font-bold line-clamp-2">${escapeAttr(item.snippet.title)}</p>
+              <p class="text-[10px] text-zinc-400 truncate">${escapeAttr(item.snippet.channelTitle)}</p>
             </div>
-            <button onclick="selectSong('${item.id.videoId}', \`${item.snippet.title.replace(/`/g, '').replace(/"/g, '&quot;')}\`)"
-              class="px-3 py-2 rounded-full border border-yellow-400 text-yellow-300 text-[11px] font-extrabold whitespace-nowrap hover:bg-yellow-400 hover:text-zinc-950 transition">
+            <button type="button"
+              class="btn-select-song px-3 py-2 rounded-full border border-yellow-400 text-yellow-300 text-[11px] font-extrabold whitespace-nowrap hover:bg-yellow-400 hover:text-zinc-950 transition"
+              data-video-id="${escapeAttr(item.id.videoId)}"
+              data-title="${escapeAttr(item.snippet.title)}">
               Quero essa
             </button>
           </div>
@@ -980,16 +1000,20 @@
       }
 
       if (currentSongActive && currentSongActive.videoId) {
-        await addDoc(collection(db, "queue"), {
-          videoId,
-          title,
-          singer,
-          partyId: activePartyId || 'default',
-          createdAt: serverTimestamp()
-        });
-        document.getElementById('mob-search-input').value = '';
-        alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})\nCada convidado canta 1 música por vez. Enquanto espera, mande likes ou deslikes para quem está no palco!`);
-        showMobileScreen('stage');
+        try {
+          await addDoc(collection(db, "queue"), {
+            videoId,
+            title,
+            singer,
+            partyId: activePartyId || 'default',
+            createdAt: serverTimestamp()
+          });
+          document.getElementById('mob-search-input').value = '';
+          alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})\nCada convidado canta 1 música por vez. Enquanto espera, mande likes ou deslikes para quem está no palco!`);
+          showMobileScreen('stage');
+        } catch (err) {
+          alert('Erro ao adicionar música na fila. Tente novamente.');
+        }
         return;
       }
 
@@ -1125,7 +1149,7 @@
         document.getElementById('adm-top-songs').innerHTML = topSongsCache.length
           ? topSongsCache.map((s, i) => `
             <li class="flex items-center justify-between gap-2 bg-black/35 border border-white/10 rounded-xl px-3 py-2">
-              <span class="truncate"><strong class="text-yellow-300">#${i + 1}</strong> ${s.title}</span>
+              <span class="truncate"><strong class="text-yellow-300">#${i + 1}</strong> ${escapeAttr(s.title)}</span>
               <span class="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-bold shrink-0">${s.count}x</span>
             </li>`).join('')
           : `<li class="text-zinc-400">Nenhuma música cantada ainda.</li>`;
@@ -1143,7 +1167,7 @@
         admTable.innerHTML = list.map((p, i) => `
           <tr>
             <td class="py-2 font-bold text-yellow-300">${medals[i] || i + 1}</td>
-            <td class="py-2 font-bold">${p.name}</td>
+            <td class="py-2 font-bold">${escapeAttr(p.name)}</td>
             <td class="py-2 text-zinc-300">${p.songsCount || 0}</td>
             <td class="py-2 text-right font-extrabold text-yellow-300">${p.totalScore || 0} pts</td>
           </tr>`).join('');
