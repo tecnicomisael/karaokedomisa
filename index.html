@@ -391,15 +391,21 @@
         </button>
       </div>
 
-      <div class="festive-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+      <!-- CONTROLES DA TV: APENAS PARA QUEM ESTÁ CANTANDO AGORA -->
+      <div id="mob-control-bar" class="hidden festive-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-[10px] uppercase text-amber-200 font-bold">Controle da TV</p>
+          <p class="text-[10px] uppercase text-amber-200 font-bold">Seu controle da TV</p>
           <p id="mob-bar-song" class="text-xs font-bold truncate">-</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button onclick="sendCommand('toggle_pause')" class="w-11 h-11 rounded-full bg-yellow-400 text-zinc-950 font-black text-base flex items-center justify-center shadow-lg">⏯</button>
           <button onclick="sendCommand('skip')" class="w-11 h-11 rounded-full bg-white/10 text-white font-black text-base flex items-center justify-center">⏭</button>
         </div>
+      </div>
+
+      <!-- AVISO PARA QUEM ESTÁ NA PLATEIA / ESPERANDO -->
+      <div id="mob-audience-notice" class="festive-card rounded-2xl p-3.5 text-center">
+        <p class="text-xs text-amber-200/80 font-semibold">👏 Você está na plateia • Aguardando sua vez</p>
       </div>
     </section>
   </div>
@@ -592,6 +598,28 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
+    // Verifica se este celular pertence à pessoa que está cantando agora
+    function isCurrentUserSinging() {
+      const myNick = localStorage.getItem('misa_nick') || '';
+      if (!myNick || !currentSongActive || !currentSongActive.singer) return false;
+      return slugify(myNick) === slugify(currentSongActive.singer);
+    }
+
+    function updateMobileControlBarVisibility() {
+      if (mode !== 'controle') return;
+      const bar = document.getElementById('mob-control-bar');
+      const notice = document.getElementById('mob-audience-notice');
+      if (!bar || !notice) return;
+
+      if (isCurrentUserSinging()) {
+        bar.classList.remove('hidden');
+        notice.classList.add('hidden');
+      } else {
+        bar.classList.add('hidden');
+        notice.classList.remove('hidden');
+      }
+    }
+
     // Regra de 1 música por vez (Round-Robin): escolhe a próxima música de alguém DIFERENTE de quem cantou por último
     function getNextSongFromQueue() {
       if (!queueData.length) return null;
@@ -639,7 +667,6 @@
       }, 150);
     }
 
-    // Conta quantas músicas o convidado já pediu na festa atual (já cantadas + na fila)
     function countGuestSongsInParty(singerName) {
       const sSlug = slugify(singerName);
       const pId = activePartyId || 'default';
@@ -680,6 +707,9 @@
       });
       if (screen === 'search' && !document.getElementById('mob-search-input').value.trim()) {
         renderMostPlayedInSearch();
+      }
+      if (screen === 'stage') {
+        updateMobileControlBarVisibility();
       }
     }
     window.showMobileScreen = showMobileScreen;
@@ -798,7 +828,6 @@
     window.selectSong = async (videoId, title) => {
       const singer = localStorage.getItem('misa_nick') || 'Anônimo';
 
-      // Limite de 10 músicas por convidado na festa
       const guestTotal = countGuestSongsInParty(singer);
       if (guestTotal >= MAX_SONGS_PER_GUEST) {
         alert(`⚠️ Limite atingido! Cada convidado pode escolher no máximo ${MAX_SONGS_PER_GUEST} músicas por festa.`);
@@ -884,7 +913,6 @@
       showMobileScreen('stage');
     };
 
-    // Avança a fila respeitando a regra: 1 música por vez (intercalando convidados!)
     window.advancePartyQueue = async () => {
       if (mode) return;
       const nextSong = getNextSongFromQueue();
@@ -910,7 +938,9 @@
       }
     };
 
+    // Proteção extra: apenas quem está cantando pode enviar Play/Pause ou Next
     window.sendCommand = async (type) => {
+      if (!isCurrentUserSinging()) return;
       await setDoc(doc(db, "state", "command"), { type, ts: Date.now() });
     };
 
@@ -1044,6 +1074,7 @@
           liveCard.classList.add('hidden');
           freeCard.classList.remove('hidden');
         }
+        updateMobileControlBarVisibility();
       }
 
       if (!mode) {
