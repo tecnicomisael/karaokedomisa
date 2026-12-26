@@ -32,14 +32,12 @@
     }
     @keyframes twinkle { 0% { opacity: 0.65; } 100% { opacity: 1; } }
 
-    /* Garante que o QR Code sempre apareça visível */
     #tv-qr-small img, #tv-qr-small canvas,
     #tv-qr-big img, #tv-qr-big canvas {
       display: block !important;
       margin: 0 auto;
     }
 
-    /* Neve caindo por cima de tudo na TV (z-index maior que o palco) */
     #snow-layer {
       position: fixed;
       inset: 0;
@@ -161,7 +159,6 @@
       <div class="relative flex-1 w-full bg-black">
         <div id="player" class="w-full h-full"></div>
 
-        <!-- Tela de espera entre músicas -->
         <div id="tv-waiting-song" class="absolute inset-0 flex flex-col items-center justify-center text-center p-8"
              style="background: radial-gradient(circle at center, #2a0d16 0%, #090509 75%);">
           <div class="logo-slot mb-6"></div>
@@ -172,7 +169,6 @@
           </div>
         </div>
 
-        <!-- QR Code flutuante (específico desta festa!) + Próximo Convidado -->
         <div class="absolute top-6 right-5 bg-black/85 backdrop-blur-md border border-amber-400/40 p-2.5 rounded-2xl text-center shadow-2xl z-50 max-w-[130px]">
           <div id="tv-qr-small" class="bg-white p-1.5 rounded-xl inline-block min-w-[96px] min-h-[96px]"></div>
           <p class="text-[11px] font-bold text-yellow-300 mt-1">Entrar na festa!</p>
@@ -202,7 +198,7 @@
       </footer>
     </section>
 
-    <!-- TELA TV 4: PÓDIO / RANKING FINAL DA FESTA (EXCLUSIVO DESTA FESTA) -->
+    <!-- TELA TV 4: PÓDIO / RANKING FINAL DA FESTA -->
     <section id="tv-screen-ranking" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center"
              style="background: radial-gradient(circle at top, #3b131e 0%, #090509 70%);">
       <div class="logo-slot mb-4"></div>
@@ -266,7 +262,7 @@
       </button>
     </section>
 
-    <!-- CELULAR 1B: ENTRAR NA FESTA (CONVIDADO QUE ESCANEOU O QR DA TV) -->
+    <!-- CELULAR 1B: ENTRAR NA FESTA -->
     <section id="mob-screen-join" class="hidden space-y-5 flex-1 flex flex-col justify-between">
       <div class="space-y-5">
         <div class="festive-card rounded-2xl p-5 text-center">
@@ -286,11 +282,9 @@
       </button>
     </section>
 
-    <!-- CELULAR 2: HUB COM PALCO AO VIVO, FILA E RANKING EXCLUSIVO DA FESTA -->
+    <!-- CELULAR 2: HUB -->
     <section id="mob-screen-hub" class="hidden space-y-4 flex-1 flex flex-col justify-between">
       <div class="space-y-4">
-
-        <!-- CARD DESTACADO: QUEM ESTÁ CANTANDO AGORA -->
         <div id="mob-hub-live-card" class="hidden festive-card rounded-2xl p-4 border-2 border-yellow-400/50 bg-yellow-400/10">
           <div class="flex items-center justify-between gap-2">
             <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-yellow-300">
@@ -300,7 +294,7 @@
           </div>
           <h3 id="mob-hub-live-singer" class="text-base font-extrabold mt-1">-</h3>
           <p id="mob-hub-live-song" class="text-xs text-amber-100/80 truncate mb-3">-</p>
-          <button onclick="showMobileScreen('stage')" class="btn-gold w-full py-2.5 rounded-xl text-xs font-extrabold">
+          <button type="button" onclick="showMobileScreen('stage')" class="btn-gold w-full py-2.5 rounded-xl text-xs font-extrabold">
             ❤️ Interagir / Mandar Reações
           </button>
         </div>
@@ -329,16 +323,16 @@
         </div>
       </div>
 
-      <button onclick="showMobileScreen('search')" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold">
+      <button type="button" onclick="showMobileScreen('search')" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold">
         🎤 Escolher minha música
       </button>
     </section>
 
-    <!-- CELULAR 3: BUSCA AO DIGITAR + MAIS TOCADAS -->
+    <!-- CELULAR 3: BUSCA -->
     <section id="mob-screen-search" class="hidden space-y-4 flex-1">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-extrabold">Escolha sua música</h2>
-        <button onclick="showMobileScreen('hub')" class="text-xs text-amber-200 underline">Voltar</button>
+        <button type="button" onclick="showMobileScreen('hub')" class="text-xs text-amber-200 underline">Voltar</button>
       </div>
 
       <input id="mob-search-input" type="text" placeholder="Digite o nome da música ou cantor..."
@@ -348,7 +342,7 @@
       <div id="mob-search-results" class="space-y-2.5 pb-6"></div>
     </section>
 
-    <!-- CELULAR 4: CONTAGEM DE 10 SEGUNDOS (SOMENTE QUANDO O PALCO ESTÁ LIVRE) -->
+    <!-- CELULAR 4: CONTAGEM DE 10 SEGUNDOS -->
     <section id="mob-screen-countdown" class="hidden flex-1 flex flex-col items-center justify-center text-center space-y-6 py-8">
       <div class="text-6xl animate-bounce">🎅</div>
       <div>
@@ -356,11 +350,11 @@
         <h2 id="countdown-song-title" class="text-2xl font-extrabold mt-2 px-2 line-clamp-2">Música</h2>
       </div>
       <div id="countdown-number" class="text-8xl font-black text-yellow-300 tabular-nums drop-shadow-[0_0_25px_rgba(250,204,21,0.6)]">10</div>
-      <button onclick="startSongNow()" class="btn-gold w-full py-4 rounded-2xl text-lg font-extrabold">Bora!</button>
-      <button onclick="cancelCountdown()" class="text-xs text-zinc-400 underline">Cancelar</button>
+      <button type="button" onclick="startSongNow()" class="btn-gold w-full py-4 rounded-2xl text-lg font-extrabold">Bora!</button>
+      <button type="button" onclick="cancelCountdown()" class="text-xs text-zinc-400 underline">Cancelar</button>
     </section>
 
-    <!-- CELULAR 5: INTERAÇÃO COM A TV (LIKES E DESLIKES) -->
+    <!-- CELULAR 5: INTERAÇÃO COM A TV -->
     <section id="mob-screen-stage" class="hidden space-y-4 flex-1 flex flex-col justify-between">
       <div class="space-y-4">
         <div class="festive-card rounded-2xl p-5">
@@ -370,61 +364,55 @@
 
           <p class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold mt-5 mb-2">👍 Gostei (Soma pontos)</p>
           <div class="grid grid-cols-5 gap-2">
-            <button onclick="sendEmoji('🎅', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">🎅</button>
-            <button onclick="sendEmoji('😂', 8)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">😂</button>
-            <button onclick="sendEmoji('👍', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">👍</button>
-            <button onclick="sendEmoji('👏', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">👏</button>
-            <button onclick="sendEmoji('❤️', 15)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">❤️</button>
+            <button type="button" onclick="sendEmoji('🎅', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">🎅</button>
+            <button type="button" onclick="sendEmoji('😂', 8)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">😂</button>
+            <button type="button" onclick="sendEmoji('👍', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">👍</button>
+            <button type="button" onclick="sendEmoji('👏', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">👏</button>
+            <button type="button" onclick="sendEmoji('❤️', 15)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">❤️</button>
           </div>
           <div class="grid grid-cols-3 gap-2 mt-2">
-            <button onclick="sendEmoji('🔥', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🔥 Top! (+15)</button>
-            <button onclick="sendEmoji('🥂', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🥂 Brinde (+15)</button>
-            <button onclick="sendEmoji('🎉', 10)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🎉 Uhuu (+10)</button>
+            <button type="button" onclick="sendEmoji('🔥', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🔥 Top! (+15)</button>
+            <button type="button" onclick="sendEmoji('🥂', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🥂 Brinde (+15)</button>
+            <button type="button" onclick="sendEmoji('🎉', 10)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🎉 Uhuu (+10)</button>
           </div>
 
           <p class="text-[10px] uppercase tracking-wider text-red-400 font-bold mt-4 mb-2">👎 Não gostei (Subtrai pontos)</p>
           <div class="grid grid-cols-4 gap-2">
-            <button onclick="sendEmoji('👎', -10)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
-              <span class="text-xl">👎</span>
-              <span>-10</span>
+            <button type="button" onclick="sendEmoji('👎', -10)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">👎</span><span>-10</span>
             </button>
-            <button onclick="sendEmoji('🥶', -5)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
-              <span class="text-xl">🥶</span>
-              <span>-5</span>
+            <button type="button" onclick="sendEmoji('🥶', -5)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">🥶</span><span>-5</span>
             </button>
-            <button onclick="sendEmoji('😴', -10)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
-              <span class="text-xl">😴</span>
-              <span>-10</span>
+            <button type="button" onclick="sendEmoji('😴', -10)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">😴</span><span>-10</span>
             </button>
-            <button onclick="sendEmoji('🍅', -15)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
-              <span class="text-xl">🍅</span>
-              <span>-15</span>
+            <button type="button" onclick="sendEmoji('🍅', -15)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">🍅</span><span>-15</span>
             </button>
           </div>
         </div>
 
-        <button onclick="showMobileScreen('search')" class="w-full py-3.5 rounded-2xl border-2 border-yellow-400/50 text-yellow-300 font-bold text-sm hover:bg-yellow-400/10 transition">
+        <button type="button" onclick="showMobileScreen('search')" class="w-full py-3.5 rounded-2xl border-2 border-yellow-400/50 text-yellow-300 font-bold text-sm hover:bg-yellow-400/10 transition">
           + Escolher mais uma música (Fila)
         </button>
 
-        <button onclick="showMobileScreen('hub')" class="w-full py-2.5 rounded-2xl bg-white/5 text-amber-100/80 font-bold text-xs hover:bg-white/10 transition">
+        <button type="button" onclick="showMobileScreen('hub')" class="w-full py-2.5 rounded-2xl bg-white/5 text-amber-100/80 font-bold text-xs hover:bg-white/10 transition">
           Ver Fila de Espera e Ranking
         </button>
       </div>
 
-      <!-- CONTROLES DA TV: APENAS PARA QUEM ESTÁ CANTANDO AGORA -->
       <div id="mob-control-bar" class="hidden festive-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-[10px] uppercase text-amber-200 font-bold">Seu controle da TV</p>
           <p id="mob-bar-song" class="text-xs font-bold truncate">-</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button onclick="sendCommand('toggle_pause')" class="w-11 h-11 rounded-full bg-yellow-400 text-zinc-950 font-black text-base flex items-center justify-center shadow-lg">⏯</button>
-          <button onclick="sendCommand('skip')" class="w-11 h-11 rounded-full bg-white/10 text-white font-black text-base flex items-center justify-center">⏭</button>
+          <button type="button" onclick="sendCommand('toggle_pause')" class="w-11 h-11 rounded-full bg-yellow-400 text-zinc-950 font-black text-base flex items-center justify-center shadow-lg">⏯</button>
+          <button type="button" onclick="sendCommand('skip')" class="w-11 h-11 rounded-full bg-white/10 text-white font-black text-base flex items-center justify-center">⏭</button>
         </div>
       </div>
 
-      <!-- AVISO PARA QUEM ESTÁ NA PLATEIA / ESPERANDO -->
       <div id="mob-audience-notice" class="festive-card rounded-2xl p-3.5 text-center">
         <p class="text-xs text-amber-200/80 font-semibold">👏 Você está na plateia • Aguardando sua vez</p>
       </div>
@@ -449,7 +437,7 @@
           onkeydown="if(event.key==='Enter') adminSignIn()"
           class="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-sm focus:border-yellow-400 focus:outline-none" />
         <p id="adm-error" class="text-xs text-red-400 hidden"></p>
-        <button onclick="adminSignIn()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">Entrar</button>
+        <button type="button" onclick="adminSignIn()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">Entrar</button>
       </div>
     </div>
 
@@ -459,13 +447,27 @@
           <div class="logo-slot"></div>
           <div>
             <h2 class="text-xl font-extrabold">Dashboard • Karaokê do Misa</h2>
-            <p class="text-xs text-amber-200">Memória geral de todas as festas</p>
+            <p class="text-xs text-amber-200">Gerenciamento de festas ativas e histórico</p>
           </div>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button onclick="showPodiumOnTV()" class="btn-gold px-4 py-2 rounded-xl text-xs font-extrabold">🏆 Mostrar Pódio na TV</button>
-          <button onclick="resetParty()" class="px-4 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-xs font-bold">Nova Festa / Voltar QR</button>
-          <button onclick="adminSignOut()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">Sair</button>
+          <button type="button" onclick="showPodiumOnTV()" class="btn-gold px-4 py-2 rounded-xl text-xs font-extrabold">🏆 Mostrar Pódio na TV</button>
+          <button type="button" onclick="endPartyAndClearAll()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-extrabold">🗑️ Encerrar Festa & Limpar Cache</button>
+          <button type="button" onclick="adminSignOut()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">Sair</button>
+        </div>
+      </div>
+
+      <!-- NOVO: FESTAS ATIVAS NO MOMENTO -->
+      <div class="festive-card rounded-2xl p-5 border-2 border-emerald-500/30">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            Festas Ativas no Momento
+          </h3>
+          <span id="adm-active-count" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">0 ativa(s)</span>
+        </div>
+        <div id="adm-active-parties-list" class="space-y-3">
+          <p class="text-xs text-zinc-400">Nenhuma festa ativa no momento.</p>
         </div>
       </div>
 
@@ -560,11 +562,9 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // Preenche logos
     const logoHTML = document.getElementById('logo-template').innerHTML;
     document.querySelectorAll('.logo-slot').forEach(el => el.innerHTML = logoHTML);
 
-    // Gera flocos de neve
     const snowLayer = document.getElementById('snow-layer');
     for (let i = 0; i < 32; i++) {
       const f = document.createElement('div');
@@ -591,6 +591,7 @@
     let currentSongActive = null;
     let activePartyId = urlPartyId || null;
     let activePartyName = 'Festa de Fim de Ano';
+    let currentPartyDocData = null;
     let queueData = [];
     let songsHistoryAll = [];
     let topSongsCache = [];
@@ -630,16 +631,24 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
-    // Listener global para o botão "Quero essa" — funciona com qualquer título (aspas, apóstrofos, barras, emojis)
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('.btn-select-song');
+    // Dispara escolha de música de forma blindada (funciona com qualquer título)
+    window.handleSelectSongClick = async (btn) => {
       if (!btn) return;
-      const videoId = btn.dataset.videoId;
-      const title = btn.dataset.title || 'Música';
-      if (videoId) {
-        window.selectSong(videoId, title);
+      const videoId = btn.getAttribute('data-video-id');
+      const title = btn.getAttribute('data-title') || 'Música';
+      if (!videoId) return;
+
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Aguarde...';
+
+      try {
+        await window.selectSong(videoId, title);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
       }
-    });
+    };
 
     function renderMobileQueueList() {
       const mobList = document.getElementById('mob-queue-list');
@@ -807,7 +816,7 @@
       window.location.href = window.location.origin + window.location.pathname + '?modo=controle';
     };
     window.startFreshPartyFromTV = async () => {
-      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null }, { merge: true }).catch(() => {});
+      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null, name: null }, { merge: true }).catch(() => {});
       await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true }).catch(() => {});
       window.location.reload();
     };
@@ -825,7 +834,8 @@
 
     function showMobileScreen(screen) {
       ['setup', 'join', 'hub', 'search', 'countdown', 'stage'].forEach(s => {
-        document.getElementById(`mob-screen-${s}`).classList.toggle('hidden', s !== screen);
+        const el = document.getElementById(`mob-screen-${s}`);
+        if (el) el.classList.toggle('hidden', s !== screen);
       });
       if (screen === 'search' && !document.getElementById('mob-search-input').value.trim()) {
         renderMostPlayedInSearch();
@@ -854,6 +864,7 @@
               <p class="text-[10px] text-amber-200/80">${s.count}x cantada</p>
             </div>
             <button type="button"
+              onclick="handleSelectSongClick(this)"
               class="btn-select-song px-3 py-1.5 rounded-full border border-yellow-400 text-yellow-300 text-[11px] font-extrabold whitespace-nowrap hover:bg-yellow-400 hover:text-zinc-950 transition"
               data-video-id="${escapeAttr(s.videoId)}"
               data-title="${escapeAttr(s.title)}">
@@ -874,6 +885,7 @@
       activePartyName = party;
 
       localStorage.setItem('misa_nick', nick);
+      localStorage.setItem('misa_party_id', newPartyId);
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = party;
 
@@ -915,11 +927,12 @@
       if (!nick) { alert('Digite seu apelido!'); return; }
 
       localStorage.setItem('misa_nick', nick);
-      document.getElementById('mob-header-user').textContent = nick;
-      document.getElementById('mob-header-party').textContent = activePartyName;
-
       const pId = activePartyId || urlPartyId || 'default';
       activePartyId = pId;
+      localStorage.setItem('misa_party_id', pId);
+
+      document.getElementById('mob-header-user').textContent = nick;
+      document.getElementById('mob-header-party').textContent = activePartyName;
 
       showMobileScreen('hub');
       listenToCurrentPartyRanking(pId);
@@ -978,6 +991,7 @@
               <p class="text-[10px] text-zinc-400 truncate">${escapeAttr(item.snippet.channelTitle)}</p>
             </div>
             <button type="button"
+              onclick="handleSelectSongClick(this)"
               class="btn-select-song px-3 py-2 rounded-full border border-yellow-400 text-yellow-300 text-[11px] font-extrabold whitespace-nowrap hover:bg-yellow-400 hover:text-zinc-950 transition"
               data-video-id="${escapeAttr(item.id.videoId)}"
               data-title="${escapeAttr(item.snippet.title)}">
@@ -1012,6 +1026,7 @@
           alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})\nCada convidado canta 1 música por vez. Enquanto espera, mande likes ou deslikes para quem está no palco!`);
           showMobileScreen('stage');
         } catch (err) {
+          console.error(err);
           alert('Erro ao adicionar música na fila. Tente novamente.');
         }
         return;
@@ -1071,21 +1086,26 @@
       const song = pendingSong;
       pendingSong = null;
 
-      if (currentSongActive && currentSongActive.videoId) {
-        await addDoc(collection(db, "queue"), {
-          videoId: song.videoId,
-          title: song.title,
-          singer: song.singer,
-          partyId: activePartyId || 'default',
-          createdAt: serverTimestamp()
-        });
-        alert(`Outro cantor acabou de entrar no palco! "${song.title}" foi para a fila de espera.`);
-        showMobileScreen('stage');
-        return;
-      }
+      try {
+        if (currentSongActive && currentSongActive.videoId) {
+          await addDoc(collection(db, "queue"), {
+            videoId: song.videoId,
+            title: song.title,
+            singer: song.singer,
+            partyId: activePartyId || 'default',
+            createdAt: serverTimestamp()
+          });
+          alert(`Outro cantor acabou de entrar no palco! "${song.title}" foi para a fila de espera.`);
+          showMobileScreen('stage');
+          return;
+        }
 
-      await launchSongOnTV(song);
-      showMobileScreen('stage');
+        await launchSongOnTV(song);
+        showMobileScreen('stage');
+      } catch (err) {
+        console.error(err);
+        alert('Erro ao iniciar música na TV.');
+      }
     };
 
     window.advancePartyQueue = async () => {
@@ -1100,7 +1120,6 @@
       }
     };
 
-    // Likes (+) e Deslikes (-)
     window.sendEmoji = async (emoji, points) => {
       await setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() }).catch(() => {});
       await updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
@@ -1125,6 +1144,87 @@
       await setDoc(doc(db, "state", "command"), { type, ts: Date.now() }).catch(() => {});
     };
 
+    // ================= RENDERIZAÇÃO DE FESTAS ATIVAS NO ADMIN =================
+    function renderAdminActiveParties(partyDoc) {
+      const container = document.getElementById('adm-active-parties-list');
+      const countEl = document.getElementById('adm-active-count');
+      if (!container || !countEl) return;
+
+      if (partyDoc && (partyDoc.status === 'active' || partyDoc.status === 'finished') && partyDoc.partyId) {
+        countEl.textContent = '1 ativa';
+        const statusBadge = partyDoc.status === 'active'
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">🟢 AO VIVO</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 text-[10px] font-bold">🏆 PÓDIO</span>';
+
+        container.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-black/40 border border-white/10 rounded-xl p-4">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <p class="font-extrabold text-sm text-white truncate">${escapeAttr(partyDoc.name || 'Festa sem nome')}</p>
+                ${statusBadge}
+              </div>
+              <p class="text-[11px] text-amber-200/80">Anfitrião: <strong>${escapeAttr(partyDoc.host || '-')}</strong> • ID: <code class="text-zinc-400">${escapeAttr(partyDoc.partyId)}</code></p>
+              <p class="text-[11px] text-zinc-400 mt-0.5">Fila atual: <strong>${queueData.length}</strong> música(s)</p>
+            </div>
+            <button type="button" onclick="endPartyAndClearAll('${escapeAttr(partyDoc.partyId)}')"
+              class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-extrabold transition shrink-0">
+              🗑️ Encerrar Festa
+            </button>
+          </div>
+        `;
+      } else {
+        countEl.textContent = '0 ativas';
+        container.innerHTML = `<p class="text-xs text-zinc-400">Nenhuma festa ativa no momento.</p>`;
+      }
+    }
+
+    // Encerra a festa pelo Admin e apaga cache + dados
+    window.endPartyAndClearAll = async (targetPartyId) => {
+      const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId;
+      if (!confirm('Tem certeza que deseja encerrar esta festa?\nIsso vai apagar a fila, os participantes desta festa e limpar o cache de todos os dispositivos conectados.')) return;
+
+      try {
+        // 1. Apaga fila de músicas
+        const qSnap = await getDocs(collection(db, "queue"));
+        for (const d of qSnap.docs) {
+          await deleteDoc(doc(db, "queue", d.id)).catch(() => {});
+        }
+
+        // 2. Apaga participantes da subcoleção da festa
+        if (pId) {
+          const pSnap = await getDocs(collection(db, "parties", pId, "participants"));
+          for (const d of pSnap.docs) {
+            await deleteDoc(doc(db, "parties", pId, "participants", d.id)).catch(() => {});
+          }
+        }
+
+        // 3. Reseta todos os documentos de estado em tempo real
+        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, title: null, singer: null, score: 0, startedAt: null });
+        await setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 });
+        await setDoc(doc(db, "state", "command"), { type: null, ts: 0 });
+        await setDoc(doc(db, "state", "party"), {
+          status: "waiting",
+          partyId: null,
+          name: null,
+          host: null,
+          endedAt: Date.now(),
+          updatedAt: serverTimestamp()
+        });
+
+        // 4. Limpa cache local do Admin
+        localStorage.removeItem('misa_party_id');
+        if (window.caches) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+
+        alert('✅ Festa encerrada! Fila, participantes da festa e cache foram limpos com sucesso.');
+      } catch (err) {
+        console.error('Erro ao encerrar festa:', err);
+        alert('Erro ao limpar alguns dados. Verifique as regras do Firestore.');
+      }
+    };
+
     // ================= LISTENERS EM TEMPO REAL =================
 
     onSnapshot(query(collection(db, "queue"), orderBy("createdAt", "asc")), (snap) => {
@@ -1134,6 +1234,7 @@
       document.getElementById('mob-queue-count').textContent = queueData.length;
       updateTvNextSingerDisplay();
       renderMobileQueueList();
+      if (mode === 'admin') renderAdminActiveParties(currentPartyDocData);
     });
 
     onSnapshot(query(collection(db, "songsHistory"), orderBy("createdAt", "desc")), (snap) => {
@@ -1156,7 +1257,6 @@
       }
     });
 
-    // Ranking GERAL (apenas para a tabela do Admin)
     onSnapshot(collection(db, "participants"), (snap) => {
       if (mode !== 'admin') return;
       const list = snap.docs.map(d => d.data())
@@ -1177,6 +1277,27 @@
     onSnapshot(doc(db, "state", "party"), (snap) => {
       if (!snap.exists()) return;
       const p = snap.data();
+      currentPartyDocData = p;
+
+      if (mode === 'admin') {
+        renderAdminActiveParties(p);
+      }
+
+      // Se a festa foi encerrada pelo Admin, limpa cache local nos dispositivos
+      if (p.status === 'waiting' && p.endedAt) {
+        localStorage.removeItem('misa_party_id');
+        qrSmallGeneratedFor = null;
+        if (!mode) {
+          if (window.ytPlayer && window.isPlayerReady) window.ytPlayer.stopVideo();
+          document.getElementById('tv-screen-stage').classList.add('hidden');
+          document.getElementById('tv-screen-ranking').classList.add('hidden');
+          document.getElementById('tv-screen-qr').classList.add('hidden');
+          document.getElementById('tv-screen-splash').classList.remove('hidden');
+        } else if (mode === 'controle') {
+          showMobileScreen('setup');
+        }
+      }
+
       activePartyName = p.name || 'Festa de Fim de Ano';
       if (p.partyId) {
         activePartyId = p.partyId;
@@ -1285,11 +1406,6 @@
     window.showPodiumOnTV = async () => {
       await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
       alert('Pódio exibido na TV! 🏆');
-    };
-    window.resetParty = async () => {
-      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null }, { merge: true });
-      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true });
-      alert('Festa encerrada! A TV voltou para o início.');
     };
 
     onAuthStateChanged(auth, (user) => {
