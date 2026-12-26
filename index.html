@@ -207,7 +207,7 @@
 
       <div id="tv-podium-container" class="w-full max-w-2xl space-y-3 mb-8"></div>
 
-      <button onclick="startFreshPartyFromTV()" class="btn-gold px-8 py-3.5 rounded-2xl font-extrabold text-base">
+      <button onclick="startFreshPartyFromTV()" class="btn-gold px-8 py-3.5 rounded-2xl font-extrabold text-base cursor-pointer">
         ✨ Abrir Nova Festa
       </button>
     </section>
@@ -569,7 +569,6 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    // Long polling evita que setDoc/onSnapshot fiquem travados em "Encerrando..."
     const db = initializeFirestore(app, { experimentalForceLongPolling: true });
 
     const logoHTML = document.getElementById('logo-template').innerHTML;
@@ -609,6 +608,7 @@
     let qrSmallGeneratedFor = null;
     let partyParticipantsUnsub = null;
     let listeningPartyId = null;
+    let isIgnoringFinished = false; // Trava anti-looping da tela de Ranking
 
     if (mode === 'admin') {
       document.getElementById('mode-admin').classList.remove('hidden');
@@ -898,10 +898,40 @@
     window.switchToMobile = () => {
       window.location.href = window.location.origin + window.location.pathname + '?modo=controle';
     };
+
+    // CORRIGIDO: Não recarrega a página antes de gravar no Firestore (elimina o looping!)
     window.startFreshPartyFromTV = async () => {
-      setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null, name: null, endedAt: Date.now() }, { merge: true }).catch(() => {});
-      setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true }).catch(() => {});
-      window.location.reload();
+      isIgnoringFinished = true;
+      localStorage.removeItem('misa_party_id');
+      activePartyId = null;
+      currentSongActive = null;
+      currentPlayingId = null;
+      qrSmallGeneratedFor = null;
+
+      if (window.ytPlayer && window.isPlayerReady) {
+        try { window.ytPlayer.stopVideo(); } catch (e) {}
+      }
+
+      document.getElementById('tv-screen-ranking').classList.add('hidden');
+      document.getElementById('tv-screen-stage').classList.add('hidden');
+      document.getElementById('tv-screen-qr').classList.add('hidden');
+      document.getElementById('tv-screen-splash').classList.remove('hidden');
+
+      try {
+        await setDoc(doc(db, "state", "party"), {
+          status: "waiting",
+          partyId: null,
+          name: null,
+          host: null,
+          endedAt: Date.now(),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        await setDoc(doc(db, "state", "nowPlaying"), {
+          videoId: null, title: null, singer: null, score: 0, startedAt: null
+        }, { merge: true });
+      } catch (e) {
+        console.warn('Aviso ao limpar estado da festa:', e);
+      }
     };
 
     // Celular
@@ -1219,12 +1249,10 @@
       }
     }
 
-    // Dispara imediatamente e não trava aguardando confirmação WebSocket
     window.endPartyAndClearAll = (targetPartyId) => {
       const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
       const now = Date.now();
 
-      // 1. Dispara a atualização no Firestore (otimista imediata + envio por long polling)
       setDoc(doc(db, "state", "party"), {
         status: "waiting",
         partyId: null,
@@ -1245,14 +1273,12 @@
       setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 }).catch(() => {});
       setDoc(doc(db, "state", "command"), { type: null, ts: 0 }).catch(() => {});
 
-      // 2. Atualiza a tela do Admin imediatamente
       localStorage.removeItem('misa_party_id');
       currentPartyDocData = { status: 'waiting', partyId: null, endedAt: now };
       renderAdminActiveParties(currentPartyDocData);
       document.getElementById('adm-stat-party').textContent = 'Aguardando';
       setAdminStatus(`✅ Comando de encerramento enviado para a festa (${pId})! TV e celulares resetados.`, 'success');
 
-      // 3. Limpa fila, participantes e cache em segundo plano
       getDocs(collection(db, "queue")).then((qSnap) => {
         qSnap.docs.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
       }).catch(() => {});
@@ -1330,6 +1356,7 @@
       const isThisPartyEnded = p.lastEndedPartyId && activePartyId && (p.lastEndedPartyId === activePartyId || p.lastEndedPartyId === 'all');
 
       if (partyEndedByAdmin || isThisPartyEnded) {
+        isIgnoringFinished = false;
         if (mode !== 'admin') {
           resetLocalDeviceState(true);
         }
@@ -1348,6 +1375,7 @@
 
       if (!mode) {
         if (p.status === "active") {
+          isIgnoringFinished = false;
           document.getElementById('tv-screen-splash').classList.add('hidden');
           document.getElementById('tv-screen-qr').classList.add('hidden');
           document.getElementById('tv-screen-ranking').classList.add('hidden');
@@ -1356,7 +1384,7 @@
           document.getElementById('tv-footer-party').textContent = activePartyName;
           document.getElementById('tv-footer-score').classList.toggle('hidden', !p.withScore);
           updateSmallQrCode(p.partyId);
-        } else if (p.status === "finished") {
+        } else if (p.status === "finished" && !isIgnoringFinished) {
           document.getElementById('tv-screen-stage').classList.add('hidden');
           document.getElementById('tv-screen-ranking').classList.remove('hidden');
           document.getElementById('tv-ranking-party').textContent = activePartyName;
