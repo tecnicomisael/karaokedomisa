@@ -31,11 +31,28 @@
       filter: drop-shadow(0 2px 6px rgba(253, 224, 71, 0.6));
     }
     @keyframes twinkle { 0% { opacity: 0.65; } 100% { opacity: 1; } }
-    .snowflake {
-      position: fixed; top: -20px; color: rgba(255, 255, 255, 0.55);
-      user-select: none; pointer-events: none; z-index: 1; animation: fall linear infinite;
+
+    /* Neve caindo por cima de tudo na TV (z-index maior que o palco) */
+    #snow-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+      overflow: hidden;
     }
-    @keyframes fall { to { transform: translateY(105vh) rotate(360deg); } }
+    .snowflake {
+      position: fixed;
+      top: -24px;
+      color: rgba(255, 255, 255, 0.72);
+      user-select: none;
+      pointer-events: none;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      to { transform: translateY(110vh) rotate(360deg); }
+    }
+
     @keyframes floatUp {
       0% { transform: translateY(0) scale(0.7) rotate(-10deg); opacity: 0; }
       15% { opacity: 1; transform: translateY(-60px) scale(1.25) rotate(8deg); }
@@ -60,7 +77,7 @@
 </head>
 <body class="text-white min-h-screen flex flex-col">
 
-  <div class="party-lights w-full fixed top-0 left-0 z-50 pointer-events-none"></div>
+  <div class="party-lights w-full fixed top-0 left-0 z-[70] pointer-events-none"></div>
   <div id="snow-layer"></div>
   <div id="emoji-stage"></div>
 
@@ -109,7 +126,7 @@
       </button>
     </section>
 
-    <!-- TELA TV 2: QR CODE -->
+    <!-- TELA TV 2: QR CODE INICIAL (CRIAR FESTA) -->
     <section id="tv-screen-qr" class="hidden flex-1 flex flex-col items-center justify-center px-8 py-6">
       <div class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
         <div class="flex flex-col items-center">
@@ -144,18 +161,18 @@
           <h2 id="tv-party-banner" class="text-3xl md:text-5xl font-extrabold mb-3 text-yellow-300">Palco Livre!</h2>
           <p class="text-amber-100/70 text-lg mb-6">Escolha a próxima música pelo celular. 🎶</p>
           <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-200 text-sm font-bold">
-            ✨ Feliz Natal & Próspero Ano Novo!
+            🎤 <span id="tv-waiting-queue-count">0</span> na fila de espera
           </div>
         </div>
 
-        <!-- QR Code flutuante -->
-        <div class="absolute top-6 right-5 bg-black/80 backdrop-blur-md border border-amber-400/40 p-2.5 rounded-2xl text-center shadow-2xl">
+        <!-- QR Code flutuante (específico desta festa!) -->
+        <div class="absolute top-6 right-5 bg-black/85 backdrop-blur-md border border-amber-400/40 p-2.5 rounded-2xl text-center shadow-2xl z-50">
           <div id="tv-qr-small" class="bg-white p-1.5 rounded-xl inline-block"></div>
-          <p class="text-[11px] font-bold text-yellow-300 mt-1">Vem cantar!</p>
+          <p class="text-[11px] font-bold text-yellow-300 mt-1">Entrar na festa!</p>
         </div>
       </div>
 
-      <footer class="h-20 bg-[#140a10] border-t border-amber-400/30 px-6 flex items-center justify-between gap-4">
+      <footer class="h-20 bg-[#140a10] border-t border-amber-400/30 px-6 flex items-center justify-between gap-4 z-50">
         <div class="flex items-center gap-4 min-w-0">
           <span class="text-2xl">🎄</span>
           <div class="min-w-0">
@@ -163,9 +180,14 @@
             <h3 id="tv-footer-song" class="text-lg md:text-xl font-extrabold truncate">Aguardando cantor...</h3>
           </div>
         </div>
-        <span id="tv-footer-score" class="hidden px-4 py-1.5 rounded-full bg-gradient-to-r from-yellow-400/20 to-red-500/20 border border-amber-400/40 text-yellow-300 text-sm font-extrabold shrink-0">
-          ⭐ 0 pts
-        </span>
+        <div class="flex items-center gap-3 shrink-0">
+          <span id="tv-footer-queue" class="px-3 py-1 rounded-full bg-white/10 text-amber-200 text-xs font-bold">
+            Fila: 0
+          </span>
+          <span id="tv-footer-score" class="hidden px-4 py-1.5 rounded-full bg-gradient-to-r from-yellow-400/20 to-red-500/20 border border-amber-400/40 text-yellow-300 text-sm font-extrabold">
+            ⭐ 0 pts
+          </span>
+        </div>
       </footer>
     </section>
 
@@ -178,8 +200,8 @@
 
       <div id="tv-podium-container" class="w-full max-w-2xl space-y-3 mb-8"></div>
 
-      <button onclick="window.location.reload()" class="btn-gold px-8 py-3.5 rounded-2xl font-extrabold text-base">
-        ✨ Nova Festa
+      <button onclick="startFreshPartyFromTV()" class="btn-gold px-8 py-3.5 rounded-2xl font-extrabold text-base">
+        ✨ Abrir Nova Festa
       </button>
     </section>
   </div>
@@ -197,7 +219,7 @@
       </div>
     </header>
 
-    <!-- CELULAR 1: ABRIR A FESTA -->
+    <!-- CELULAR 1: ABRIR A FESTA (HOST) -->
     <section id="mob-screen-setup" class="space-y-5 flex-1 flex flex-col justify-between">
       <div class="space-y-5">
         <div>
@@ -233,17 +255,46 @@
       </button>
     </section>
 
-    <!-- CELULAR 2: HUB COM RANKING DA NOITE -->
+    <!-- CELULAR 1B: ENTRAR NA FESTA (CONVIDADO QUE ESCANEOU O QR DA TV) -->
+    <section id="mob-screen-join" class="hidden space-y-5 flex-1 flex flex-col justify-between">
+      <div class="space-y-5">
+        <div class="festive-card rounded-2xl p-5 text-center">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-yellow-300">Você foi convidado!</p>
+          <h2 id="join-party-name" class="text-2xl font-extrabold mt-1">Festa de Fim de Ano</h2>
+          <p class="text-xs text-amber-100/70 mt-1">Coloque seu apelido para entrar na fila e mandar emojis na TV.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-amber-200 mb-1.5">Seu apelido</label>
+          <input id="join-nickname" type="text" maxlength="16" placeholder="Ex: Ana"
+            class="w-full px-4 py-3.5 rounded-2xl festive-card focus:border-yellow-400 focus:outline-none text-sm font-semibold" />
+        </div>
+      </div>
+      <button onclick="joinExistingParty()" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold mt-6">
+        🎤 Entrar na festa
+      </button>
+    </section>
+
+    <!-- CELULAR 2: HUB COM FILA E RANKING DA FESTA -->
     <section id="mob-screen-hub" class="hidden space-y-4 flex-1 flex flex-col justify-between">
       <div class="space-y-4">
-        <div class="festive-card rounded-2xl p-5">
+        <div class="festive-card rounded-2xl p-4">
           <p class="text-[11px] font-bold uppercase tracking-wider text-yellow-300">Palco Livre</p>
-          <h3 class="text-xl font-extrabold mt-1">Festa aberta! Chama a galera 🎄</h3>
-          <p class="text-xs text-amber-100/70 mt-1">Todo mundo pode escanear o QR Code da TV para participar.</p>
+          <h3 class="text-lg font-extrabold mt-0.5">Festa aberta! Chama a galera 🎄</h3>
+          <p class="text-xs text-amber-100/70 mt-1">Use o QR Code da TV para adicionar mais amigos.</p>
         </div>
 
         <div class="festive-card rounded-2xl p-4">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-yellow-300 mb-2.5">🏆 Ranking da Festa</h4>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-200">📋 Fila de Espera</h4>
+            <span id="mob-queue-count" class="text-xs px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 font-bold">0</span>
+          </div>
+          <ul id="mob-queue-list" class="space-y-2 text-xs max-h-40 overflow-y-auto">
+            <li class="text-zinc-400">Ninguém na fila ainda.</li>
+          </ul>
+        </div>
+
+        <div class="festive-card rounded-2xl p-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-yellow-300 mb-2">🏆 Ranking da Festa</h4>
           <ul id="mob-ranking-list" class="space-y-2 text-xs">
             <li class="text-zinc-400">Ninguém pontuou ainda.</li>
           </ul>
@@ -269,7 +320,7 @@
       <div id="mob-search-results" class="space-y-2.5 pb-6"></div>
     </section>
 
-    <!-- CELULAR 4: CONTAGEM DE 10 SEGUNDOS -->
+    <!-- CELULAR 4: CONTAGEM DE 10 SEGUNDOS (SOMENTE QUANDO O PALCO ESTÁ LIVRE) -->
     <section id="mob-screen-countdown" class="hidden flex-1 flex flex-col items-center justify-center text-center space-y-6 py-8">
       <div class="text-6xl animate-bounce">🎅</div>
       <div>
@@ -285,7 +336,7 @@
     <section id="mob-screen-stage" class="hidden space-y-4 flex-1 flex flex-col justify-between">
       <div class="space-y-4">
         <div class="festive-card rounded-2xl p-5">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-yellow-300">Você no palco</p>
+          <p id="mob-stage-label" class="text-[11px] font-bold uppercase tracking-wider text-yellow-300">No palco agora</p>
           <h3 id="mob-stage-singer" class="text-xl font-extrabold mt-1">Solta a voz! 🎶</h3>
           <p id="mob-stage-song" class="text-xs text-amber-100/70 truncate mt-0.5">-</p>
 
@@ -305,7 +356,11 @@
         </div>
 
         <button onclick="showMobileScreen('search')" class="w-full py-3.5 rounded-2xl border-2 border-yellow-400/50 text-yellow-300 font-bold text-sm hover:bg-yellow-400/10 transition">
-          + Escolher mais uma música
+          + Escolher mais uma música (Fila)
+        </button>
+
+        <button onclick="showMobileScreen('hub')" class="w-full py-2.5 rounded-2xl bg-white/5 text-amber-100/80 font-bold text-xs hover:bg-white/10 transition">
+          Ver Fila de Espera e Ranking
         </button>
       </div>
 
@@ -386,7 +441,6 @@
         </div>
       </div>
 
-      <!-- Ranking Histórico Geral -->
       <div class="festive-card rounded-2xl p-5">
         <h3 class="text-sm font-extrabold mb-3">⭐ Ranking Geral (Todas as Festas)</h3>
         <div class="overflow-x-auto">
@@ -414,7 +468,15 @@
       window.ytPlayer = new YT.Player('player', {
         height: '100%', width: '100%',
         playerVars: { autoplay: 1, rel: 0, modestbranding: 1, origin: window.location.origin },
-        events: { onReady: () => { window.isPlayerReady = true; } }
+        events: {
+          onReady: () => { window.isPlayerReady = true; },
+          onStateChange: (e) => {
+            // Quando o vídeo acaba, a TV chama automaticamente a próxima música da fila (ou encerra e mostra o pódio!)
+            if (e.data === YT.PlayerState.ENDED && typeof window.advancePartyQueue === 'function') {
+              window.advancePartyQueue();
+            }
+          }
+        }
       });
     }
   </script>
@@ -425,7 +487,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, setDoc, serverTimestamp, updateDoc, increment }
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, setDoc, serverTimestamp, updateDoc, increment, getDocs }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const YOUTUBE_API_KEY = "AIzaSyA8xLv7OKYDnF0-gliJmvI1m_3zB6uP8i4";
@@ -443,44 +505,72 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
+    // Preenche logos
     const logoHTML = document.getElementById('logo-template').innerHTML;
     document.querySelectorAll('.logo-slot').forEach(el => el.innerHTML = logoHTML);
 
+    // Gera flocos de neve (agora com z-index acima do palco/vídeo na TV)
     const snowLayer = document.getElementById('snow-layer');
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 32; i++) {
       const f = document.createElement('div');
       f.className = 'snowflake';
-      f.textContent = i % 3 === 0 ? '❄' : '•';
+      f.textContent = i % 2 === 0 ? '❄' : '•';
       f.style.left = Math.random() * 100 + 'vw';
-      f.style.fontSize = (8 + Math.random() * 12) + 'px';
-      f.style.animationDuration = (6 + Math.random() * 10) + 's';
+      f.style.fontSize = (10 + Math.random() * 14) + 'px';
+      f.style.animationDuration = (5 + Math.random() * 9) + 's';
       f.style.animationDelay = Math.random() * 5 + 's';
       snowLayer.appendChild(f);
     }
 
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('modo');
+    const urlPartyId = params.get('festa');
+
+    let scoreMode = true;
+    let searchTimeout = null;
+    let countdownTimer = null;
+    let pendingSong = null;
+    let lastCommandTs = 0;
+    let lastEmojiTs = 0;
+    let currentPlayingId = null;
+    let currentSongActive = null; // guarda a música que está tocando agora
+    let activePartyId = urlPartyId || null;
+    let activePartyName = 'Festa de Fim de Ano';
+    let queueData = [];
+    let topSongsCache = [];
+    let visitsChart = null;
+    let qrSmallGeneratedFor = null;
 
     if (mode === 'admin') {
       document.getElementById('mode-admin').classList.remove('hidden');
     } else if (mode === 'controle') {
       document.getElementById('mode-mobile').classList.remove('hidden');
+      const savedNick = localStorage.getItem('misa_nick') || '';
+      if (savedNick) {
+        document.getElementById('setup-nickname').value = savedNick;
+        document.getElementById('join-nickname').value = savedNick;
+      }
+      // Se veio pelo QR Code de uma festa aberta (?festa=...), mostra a tela de convidado
+      if (urlPartyId) {
+        showMobileScreen('join');
+      }
     } else {
       document.getElementById('mode-tv').classList.remove('hidden');
-      const qrUrl = window.location.origin + window.location.pathname + '?modo=controle';
-      new QRCode(document.getElementById('tv-qr-big'), { text: qrUrl, width: 220, height: 220 });
-      new QRCode(document.getElementById('tv-qr-small'), { text: qrUrl, width: 88, height: 88 });
+      const qrCreateUrl = window.location.origin + window.location.pathname + '?modo=controle';
+      new QRCode(document.getElementById('tv-qr-big'), { text: qrCreateUrl, width: 220, height: 220 });
     }
 
-    let scoreMode = true, searchTimeout = null, countdownTimer = null, pendingSong = null;
-    let lastCommandTs = 0, lastEmojiTs = 0, currentPlayingId = null, currentSinger = null, visitsChart = null;
-    let topSongsCache = [];
-
-    const savedNick = localStorage.getItem('misa_nick') || '';
-    if (savedNick) document.getElementById('setup-nickname').value = savedNick;
-
     function slugify(name) {
-      return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
+      return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
+    }
+
+    function updateSmallQrCode(partyId) {
+      if (mode || !partyId || qrSmallGeneratedFor === partyId) return;
+      qrSmallGeneratedFor = partyId;
+      const smallEl = document.getElementById('tv-qr-small');
+      smallEl.innerHTML = '';
+      const joinUrl = `${window.location.origin}${window.location.pathname}?modo=controle&festa=${encodeURIComponent(partyId)}`;
+      new QRCode(smallEl, { text: joinUrl, width: 88, height: 88 });
     }
 
     // TV
@@ -490,6 +580,11 @@
     };
     window.switchToMobile = () => {
       window.location.href = window.location.origin + window.location.pathname + '?modo=controle';
+    };
+    window.startFreshPartyFromTV = async () => {
+      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null }, { merge: true });
+      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true });
+      window.location.reload();
     };
 
     // Celular
@@ -503,14 +598,15 @@
         : 'py-3.5 px-3 rounded-2xl border-2 border-white/15 bg-black/40 text-sm font-bold text-zinc-300 flex items-center justify-center gap-2 transition';
     };
 
-    window.showMobileScreen = (screen) => {
-      ['setup', 'hub', 'search', 'countdown', 'stage'].forEach(s => {
+    function showMobileScreen(screen) {
+      ['setup', 'join', 'hub', 'search', 'countdown', 'stage'].forEach(s => {
         document.getElementById(`mob-screen-${s}`).classList.toggle('hidden', s !== screen);
       });
       if (screen === 'search' && !document.getElementById('mob-search-input').value.trim()) {
         renderMostPlayedInSearch();
       }
-    };
+    }
+    window.showMobileScreen = showMobileScreen;
 
     function renderMostPlayedInSearch() {
       const div = document.getElementById('mob-search-results');
@@ -535,24 +631,58 @@
       `;
     }
 
+    // HOST abre uma nova festa
     window.openParty = async () => {
       const nick = document.getElementById('setup-nickname').value.trim();
       const party = document.getElementById('setup-party').value.trim() || 'Festa de Fim de Ano';
       if (!nick) { alert('Digite seu apelido!'); return; }
+
+      const newPartyId = 'festa_' + Date.now();
+      activePartyId = newPartyId;
+      activePartyName = party;
+
       localStorage.setItem('misa_nick', nick);
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = party;
 
-      await setDoc(doc(db, "state", "party"), {
-        status: "active", name: party, host: nick, withScore: scoreMode, updatedAt: serverTimestamp()
-      }, { merge: true });
+      // Limpa fila anterior antes de abrir nova festa
+      const oldQueue = await getDocs(collection(db, "queue"));
+      oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)));
 
-      await addDoc(collection(db, "visitors"), { name: nick, party, createdAt: serverTimestamp() });
+      await setDoc(doc(db, "state", "party"), {
+        status: "active",
+        partyId: newPartyId,
+        name: party,
+        host: nick,
+        withScore: scoreMode,
+        updatedAt: serverTimestamp()
+      });
+
+      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
+
+      await addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() });
       await setDoc(doc(db, "participants", slugify(nick)), {
         name: nick, lastParty: party, updatedAt: serverTimestamp()
       }, { merge: true });
 
-      window.showMobileScreen('hub');
+      showMobileScreen('hub');
+    };
+
+    // CONVIDADO entra pelo QR Code específico da festa
+    window.joinExistingParty = async () => {
+      const nick = document.getElementById('join-nickname').value.trim();
+      if (!nick) { alert('Digite seu apelido!'); return; }
+
+      localStorage.setItem('misa_nick', nick);
+      document.getElementById('mob-header-user').textContent = nick;
+      document.getElementById('mob-header-party').textContent = activePartyName;
+
+      await addDoc(collection(db, "visitors"), { name: nick, party: activePartyName, partyId: activePartyId, createdAt: serverTimestamp() });
+      await setDoc(doc(db, "participants", slugify(nick)), {
+        name: nick, lastParty: activePartyName, updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      showMobileScreen('hub');
     };
 
     window.handleSearchTyping = (val) => {
@@ -592,13 +722,31 @@
       }
     }
 
-    window.selectSong = (videoId, title) => {
+    // LÓGICA CORRIGIDA DE FILA: só inicia imediatamente se NÃO houver música tocando!
+    window.selectSong = async (videoId, title) => {
       const singer = localStorage.getItem('misa_nick') || 'Anônimo';
+
+      // Se já existe uma música tocando no palco, manda direto para a fila de espera (não interrompe!)
+      if (currentSongActive && currentSongActive.videoId) {
+        await addDoc(collection(db, "queue"), {
+          videoId,
+          title,
+          singer,
+          partyId: activePartyId || 'default',
+          createdAt: serverTimestamp()
+        });
+        document.getElementById('mob-search-input').value = '';
+        alert(`✅ "${title}" entrou na fila de espera! Aguarde a música atual terminar.`);
+        showMobileScreen('hub');
+        return;
+      }
+
+      // Se o palco está livre, faz a contagem de 10 segundos para começar
       pendingSong = { videoId, title, singer };
       document.getElementById('countdown-song-title').textContent = title;
       let t = 10;
       document.getElementById('countdown-number').textContent = t;
-      window.showMobileScreen('countdown');
+      showMobileScreen('countdown');
       clearInterval(countdownTimer);
       countdownTimer = setInterval(() => {
         t--;
@@ -606,39 +754,83 @@
         if (t <= 0) { clearInterval(countdownTimer); window.startSongNow(); }
       }, 1000);
     };
-    window.cancelCountdown = () => { clearInterval(countdownTimer); pendingSong = null; window.showMobileScreen('search'); };
+
+    window.cancelCountdown = () => {
+      clearInterval(countdownTimer);
+      pendingSong = null;
+      showMobileScreen('search');
+    };
+
+    async function launchSongOnTV(song) {
+      await setDoc(doc(db, "state", "nowPlaying"), {
+        videoId: song.videoId,
+        title: song.title,
+        singer: song.singer,
+        score: 0,
+        partyId: activePartyId || 'default',
+        startedAt: Date.now()
+      });
+      await addDoc(collection(db, "songsHistory"), {
+        videoId: song.videoId,
+        title: song.title,
+        singer: song.singer,
+        partyId: activePartyId || 'default',
+        createdAt: serverTimestamp()
+      });
+      await setDoc(doc(db, "participants", slugify(song.singer)), {
+        name: song.singer,
+        songsCount: increment(1),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    }
 
     window.startSongNow = async () => {
       clearInterval(countdownTimer);
       if (!pendingSong) return;
-      const song = pendingSong; pendingSong = null;
-      currentSinger = song.singer;
+      const song = pendingSong;
+      pendingSong = null;
 
-      await setDoc(doc(db, "state", "nowPlaying"), {
-        videoId: song.videoId, title: song.title, singer: song.singer, score: 0, startedAt: Date.now()
-      });
-      await addDoc(collection(db, "songsHistory"), {
-        videoId: song.videoId, title: song.title, singer: song.singer, createdAt: serverTimestamp()
-      });
-      // Incrementa contador permanente de músicas cantadas do participante
-      await setDoc(doc(db, "participants", slugify(song.singer)), {
-        name: song.singer, songsCount: increment(1), updatedAt: serverTimestamp()
-      }, { merge: true });
+      // Dupla proteção: se outra pessoa começou enquanto estava contando, vai para a fila
+      if (currentSongActive && currentSongActive.videoId) {
+        await addDoc(collection(db, "queue"), {
+          videoId: song.videoId,
+          title: song.title,
+          singer: song.singer,
+          partyId: activePartyId || 'default',
+          createdAt: serverTimestamp()
+        });
+        alert(`Outro cantor acabou de entrar no palco! "${song.title}" foi para a fila de espera.`);
+        showMobileScreen('hub');
+        return;
+      }
 
-      document.getElementById('mob-stage-singer').textContent = `Solta a voz, ${song.singer}! 🎶`;
-      document.getElementById('mob-stage-song').textContent = song.title;
-      document.getElementById('mob-bar-song').textContent = song.title;
-      window.showMobileScreen('stage');
+      await launchSongOnTV(song);
+      showMobileScreen('stage');
+    };
+
+    // Avança a fila automaticamente na TV (ou encerra a festa e mostra o Pódio se a fila acabou!)
+    window.advancePartyQueue = async () => {
+      if (mode) return;
+      if (queueData.length > 0) {
+        const nextSong = queueData[0];
+        await deleteDoc(doc(db, "queue", nextSong.id));
+        await launchSongOnTV(nextSong);
+      } else {
+        // Fila vazia após fim da música -> Encerra a festa e vai para o Ranking Final automaticamente!
+        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
+        await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
+      }
     };
 
     window.sendEmoji = async (emoji, points) => {
       await setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() });
       await updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
-      // Salva pontos na memória permanente do cantor atual
-      const singerName = currentSinger || localStorage.getItem('misa_nick');
-      if (singerName) {
-        await setDoc(doc(db, "participants", slugify(singerName)), {
-          name: singerName, totalScore: increment(points), updatedAt: serverTimestamp()
+      if (currentSongActive && currentSongActive.singer) {
+        const sName = currentSongActive.singer;
+        await setDoc(doc(db, "participants", slugify(sName)), {
+          name: sName,
+          totalScore: increment(points),
+          updatedAt: serverTimestamp()
         }, { merge: true });
       }
     };
@@ -647,7 +839,30 @@
       await setDoc(doc(db, "state", "command"), { type, ts: Date.now() });
     };
 
-    // Escuta histórico de músicas para popular "Mais tocadas" na busca (e no Admin)
+    // ================= LISTENERS EM TEMPO REAL =================
+
+    // 1. Fila de Espera
+    onSnapshot(query(collection(db, "queue"), orderBy("createdAt", "asc")), (snap) => {
+      queueData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      document.getElementById('tv-footer-queue').textContent = `Fila: ${queueData.length}`;
+      document.getElementById('tv-waiting-queue-count').textContent = queueData.length;
+      document.getElementById('mob-queue-count').textContent = queueData.length;
+
+      const mobList = document.getElementById('mob-queue-list');
+      if (mobList) {
+        mobList.innerHTML = queueData.length
+          ? queueData.map((s, i) => `
+            <li class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3 py-2">
+              <div class="min-w-0">
+                <p class="font-bold truncate">${i + 1}. ${s.title}</p>
+                <p class="text-[10px] text-yellow-300 truncate">🎤 ${s.singer}</p>
+              </div>
+            </li>`).join('')
+          : `<li class="text-zinc-400">Ninguém na fila ainda.</li>`;
+      }
+    });
+
+    // 2. Histórico de músicas (para "Mais tocadas" e Admin)
     onSnapshot(query(collection(db, "songsHistory"), orderBy("createdAt", "desc")), (snap) => {
       const tally = {};
       snap.docs.forEach(d => {
@@ -668,13 +883,12 @@
       }
     });
 
-    // Escuta ranking de participantes (memória geral)
+    // 3. Participantes & Ranking
     onSnapshot(collection(db, "participants"), (snap) => {
       const list = snap.docs.map(d => d.data())
         .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
 
       const medals = ['🥇', '🥈', '🥉'];
-      // Atualiza ranking no celular
       const mobRank = document.getElementById('mob-ranking-list');
       if (mobRank) {
         mobRank.innerHTML = list.length
@@ -686,7 +900,6 @@
           : `<li class="text-zinc-400">Ninguém pontuou ainda.</li>`;
       }
 
-      // Atualiza pódio na TV
       const podium = document.getElementById('tv-podium-container');
       if (podium) {
         podium.innerHTML = list.slice(0, 5).map((p, i) => `
@@ -697,7 +910,6 @@
         `).join('');
       }
 
-      // Atualiza tabela geral no Admin
       const admTable = document.getElementById('adm-alltime-table');
       if (admTable) {
         admTable.innerHTML = list.map((p, i) => `
@@ -710,33 +922,47 @@
       }
     });
 
-    // Sincronização em tempo real (TV)
+    // 4. Estado da Festa (atualiza TV e QR Code específico da festa)
     onSnapshot(doc(db, "state", "party"), (snap) => {
       if (!snap.exists()) return;
       const p = snap.data();
-      document.getElementById('adm-stat-party').textContent = p.status === 'active' ? (p.name || 'Ativa') : (p.status === 'finished' ? 'Pódio na TV' : 'Aguardando');
+      activePartyName = p.name || 'Festa de Fim de Ano';
+      if (p.partyId) activePartyId = p.partyId;
+
+      document.getElementById('adm-stat-party').textContent = p.status === 'active' ? activePartyName : (p.status === 'finished' ? 'Pódio na TV' : 'Aguardando');
+      document.getElementById('join-party-name').textContent = activePartyName;
+
       if (!mode) {
         if (p.status === "active") {
           document.getElementById('tv-screen-splash').classList.add('hidden');
           document.getElementById('tv-screen-qr').classList.add('hidden');
           document.getElementById('tv-screen-ranking').classList.add('hidden');
           document.getElementById('tv-screen-stage').classList.remove('hidden');
-          document.getElementById('tv-party-banner').textContent = p.name || 'Palco Livre!';
-          document.getElementById('tv-footer-party').textContent = p.name || 'Karaokê do Misa';
+          document.getElementById('tv-party-banner').textContent = activePartyName;
+          document.getElementById('tv-footer-party').textContent = activePartyName;
           document.getElementById('tv-footer-score').classList.toggle('hidden', !p.withScore);
+          updateSmallQrCode(p.partyId);
         } else if (p.status === "finished") {
           document.getElementById('tv-screen-stage').classList.add('hidden');
           document.getElementById('tv-screen-ranking').classList.remove('hidden');
-          document.getElementById('tv-ranking-party').textContent = p.name || 'Karaokê do Misa';
+          document.getElementById('tv-ranking-party').textContent = activePartyName;
           if (window.ytPlayer && window.isPlayerReady) window.ytPlayer.stopVideo();
         }
       }
     });
 
+    // 5. Música tocando agora
     onSnapshot(doc(db, "state", "nowPlaying"), (snap) => {
       if (!snap.exists()) return;
       const data = snap.data();
-      currentSinger = data.singer || null;
+      currentSongActive = data.videoId ? data : null;
+
+      if (mode === 'controle' && data.videoId) {
+        document.getElementById('mob-stage-singer').textContent = `${data.singer} no palco! 🎶`;
+        document.getElementById('mob-stage-song').textContent = data.title;
+        document.getElementById('mob-bar-song').textContent = data.title;
+      }
+
       if (!mode) {
         if (data.videoId) {
           document.getElementById('tv-waiting-song').classList.add('hidden');
@@ -753,6 +979,7 @@
       }
     });
 
+    // 6. Reações (emojis na TV)
     onSnapshot(doc(db, "state", "reaction"), (snap) => {
       if (!snap.exists() || mode) return;
       const d = snap.data();
@@ -767,6 +994,7 @@
       }
     });
 
+    // 7. Comandos remotos (Play/Pause e Pular -> avança para próxima da fila ou pódio)
     onSnapshot(doc(db, "state", "command"), (snap) => {
       if (!snap.exists() || mode) return;
       const d = snap.data();
@@ -775,9 +1003,7 @@
         if (d.type === 'toggle_pause') {
           window.ytPlayer.getPlayerState() === 1 ? window.ytPlayer.pauseVideo() : window.ytPlayer.playVideo();
         } else if (d.type === 'skip') {
-          window.ytPlayer.stopVideo();
-          document.getElementById('tv-waiting-song').classList.remove('hidden');
-          document.getElementById('tv-footer-song').textContent = 'Aguardando próximo cantor...';
+          window.advancePartyQueue();
         }
       }
     });
@@ -797,8 +1023,8 @@
       alert('Pódio exibido na TV! 🏆');
     };
     window.resetParty = async () => {
-      await setDoc(doc(db, "state", "party"), { status: "waiting" }, { merge: true });
-      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null }, { merge: true });
+      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null }, { merge: true });
+      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true });
       alert('Festa encerrada! A TV voltou para o início.');
     };
 
