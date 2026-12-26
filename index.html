@@ -551,7 +551,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { initializeFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, setDoc, serverTimestamp, updateDoc, increment, getDocs }
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, setDoc, serverTimestamp, updateDoc, increment, getDocs }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const YOUTUBE_API_KEY = "AIzaSyA8xLv7OKYDnF0-gliJmvI1m_3zB6uP8i4";
@@ -569,7 +569,37 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+    const db = getFirestore(app);
+
+    // ================= HELPER HTTP REST DIRETO PARA FIRESTORE =================
+    // Evita 100% qualquer travamento de WebSocket/LongPolling no Chrome, Vercel ou Smart TV
+    function toFirestoreValue(v) {
+      if (v === null || v === undefined) return { nullValue: null };
+      if (typeof v === 'boolean') return { booleanValue: v };
+      if (typeof v === 'number') {
+        return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+      }
+      return { stringValue: String(v) };
+    }
+
+    async function writeDocRest(docPath, dataObj) {
+      const fields = {};
+      for (const [k, v] of Object.entries(dataObj)) {
+        fields[k] = toFirestoreValue(v);
+      }
+      const mask = Object.keys(fields).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
+      const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${docPath}?${mask}&key=${firebaseConfig.apiKey}`;
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText}`);
+      }
+      return res.json();
+    }
 
     const logoHTML = document.getElementById('logo-template').innerHTML;
     document.querySelectorAll('.logo-slot').forEach(el => el.innerHTML = logoHTML);
@@ -916,19 +946,20 @@
       document.getElementById('tv-screen-splash').classList.remove('hidden');
 
       try {
-        await setDoc(doc(db, "state", "party"), {
-          status: "waiting",
-          partyId: null,
-          name: null,
-          host: null,
-          endedAt: Date.now(),
-          updatedAt: serverTimestamp()
-        });
-        await setDoc(doc(db, "state", "nowPlaying"), {
-          videoId: null, title: null, singer: null, score: 0, startedAt: null
-        });
+        await Promise.all([
+          writeDocRest('state/party', {
+            status: 'waiting',
+            partyId: null,
+            name: null,
+            host: null,
+            endedAt: Date.now()
+          }),
+          writeDocRest('state/nowPlaying', {
+            videoId: null, title: null, singer: null, score: 0, startedAt: null
+          })
+        ]);
       } catch (e) {
-        alert('Erro ao resetar festa no Firebase: ' + (e.code || e.message));
+        alert('Erro ao resetar festa no Firebase: ' + e.message);
       }
     };
 
@@ -986,7 +1017,7 @@
       `;
     }
 
-    // CORRIGIDO: Grava state/party PRIMEIRO e avisa se houver erro real do Firebase
+    // Grava state/party via REST API (instantâneo e sem travar)
     window.openParty = async () => {
       const nick = document.getElementById('setup-nickname').value.trim();
       const party = document.getElementById('setup-party').value.trim() || 'Festa de Fim de Ano';
@@ -1007,22 +1038,20 @@
       showMobileScreen('hub');
 
       try {
-        await setDoc(doc(db, "state", "party"), {
-          status: "active",
+        await writeDocRest('state/party', {
+          status: 'active',
           partyId: newPartyId,
           name: party,
           host: nick,
           withScore: scoreMode,
           lastEndedPartyId: null,
-          endedAt: null,
-          updatedAt: serverTimestamp()
+          endedAt: null
         });
 
-        await setDoc(doc(db, "state", "nowPlaying"), {
+        await writeDocRest('state/nowPlaying', {
           videoId: null, title: null, singer: null, score: 0, startedAt: null
         });
 
-        // Limpa fila antiga e registra visitante em segundo plano
         getDocs(collection(db, "queue")).then((oldQueue) => {
           oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
         }).catch(() => {});
@@ -1038,7 +1067,7 @@
         listenToCurrentPartyRanking(newPartyId);
       } catch (err) {
         console.error("Erro ao abrir festa:", err);
-        alert('Erro ao salvar a festa no Firebase: ' + (err.code || err.message) + '\nVerifique as Regras de Segurança do Firestore.');
+        alert('Erro ao salvar a festa no Firebase: ' + err.message);
       }
     };
 
@@ -1129,7 +1158,7 @@
 
     async function launchSongOnTV(song) {
       const pId = activePartyId || 'default';
-      setDoc(doc(db, "state", "nowPlaying"), {
+      writeDocRest('state/nowPlaying', {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
@@ -1189,13 +1218,13 @@
         await deleteDoc(doc(db, "queue", nextSong.id)).catch(() => {});
         await launchSongOnTV(nextSong);
       } else {
-        setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }).catch(() => {});
-        setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true }).catch(() => {});
+        writeDocRest('state/nowPlaying', { videoId: null, startedAt: null }).catch(() => {});
+        writeDocRest('state/party', { status: 'finished' }).catch(() => {});
       }
     };
 
     window.sendEmoji = async (emoji, points) => {
-      setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() }).catch(() => {});
+      writeDocRest('state/reaction', { emoji, points, ts: Date.now() }).catch(() => {});
       updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
       if (currentSongActive && currentSongActive.singer) {
         const sName = currentSongActive.singer;
@@ -1215,7 +1244,7 @@
 
     window.sendCommand = async (type) => {
       if (!isCurrentUserSinging()) return;
-      setDoc(doc(db, "state", "command"), { type, ts: Date.now() }).catch(() => {});
+      writeDocRest('state/command', { type, ts: Date.now() }).catch(() => {});
     };
 
     // ================= RENDERIZAÇÃO DE FESTAS ATIVAS NO ADMIN =================
@@ -1252,32 +1281,34 @@
       }
     }
 
-    // CORRIGIDO: Espera o Firestore confirmar e mostra erro real se for bloqueado pelas Regras
+    // Grava via REST API direto no servidor (não trava nunca!)
     window.endPartyAndClearAll = async (targetPartyId) => {
       const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
       const now = Date.now();
-      setAdminStatus(`⏳ Gravando encerramento no Firebase (${pId})...`, 'info');
+      setAdminStatus(`⏳ Encerrando festa no servidor (${pId})...`, 'info');
 
       try {
-        await setDoc(doc(db, "state", "party"), {
-          status: "waiting",
-          partyId: null,
-          name: null,
-          host: null,
-          lastEndedPartyId: pId,
-          endedAt: now,
-          updatedAt: serverTimestamp()
-        });
-
-        await setDoc(doc(db, "state", "nowPlaying"), {
-          videoId: null, title: null, singer: null, score: 0, startedAt: null
-        });
+        await Promise.all([
+          writeDocRest('state/party', {
+            status: 'waiting',
+            partyId: null,
+            name: null,
+            host: null,
+            lastEndedPartyId: pId,
+            endedAt: now
+          }),
+          writeDocRest('state/nowPlaying', {
+            videoId: null, title: null, singer: null, score: 0, startedAt: null
+          }),
+          writeDocRest('state/reaction', { emoji: null, points: 0, ts: 0 }),
+          writeDocRest('state/command', { type: null, ts: 0 })
+        ]);
 
         localStorage.removeItem('misa_party_id');
         currentPartyDocData = { status: 'waiting', partyId: null, endedAt: now };
         renderAdminActiveParties(currentPartyDocData);
         document.getElementById('adm-stat-party').textContent = 'Aguardando';
-        setAdminStatus(`✅ Festa (${pId}) encerrada no Firebase! Mesmo dando Ctrl+F5 não volta mais.`, 'success');
+        setAdminStatus(`✅ Festa (${pId}) encerrada no servidor Firebase! Mesmo com Ctrl+F5 não volta mais.`, 'success');
 
         getDocs(collection(db, "queue")).then((qSnap) => {
           qSnap.docs.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
@@ -1294,7 +1325,7 @@
         }
       } catch (err) {
         console.error('Erro real ao encerrar festa:', err);
-        setAdminStatus(`❌ NÃO SALVOU NO FIREBASE: ${err.code || err.message} — Verifique as Regras do Firestore!`, 'error');
+        setAdminStatus(`❌ ERRO NO SERVIDOR: ${err.message}`, 'error');
       }
     };
 
@@ -1476,10 +1507,10 @@
     window.adminSignOut = () => signOut(auth);
     window.showPodiumOnTV = async () => {
       try {
-        await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
+        await writeDocRest('state/party', { status: 'finished' });
         setAdminStatus('🏆 Pódio exibido na TV!', 'success');
       } catch (err) {
-        setAdminStatus(`❌ Erro ao exibir pódio: ${err.code || err.message}`, 'error');
+        setAdminStatus(`❌ Erro ao exibir pódio: ${err.message}`, 'error');
       }
     };
 
