@@ -261,7 +261,7 @@
           </div>
         </div>
       </div>
-      <button onclick="openParty()" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold mt-6">
+      <button type="button" onclick="openParty()" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold mt-6">
         🎉 Abrir a festa
       </button>
     </section>
@@ -277,10 +277,11 @@
         <div>
           <label class="block text-xs font-bold text-amber-200 mb-1.5">Seu apelido</label>
           <input id="join-nickname" type="text" maxlength="16" placeholder="Ex: Ana"
+            onkeydown="if(event.key==='Enter') joinExistingParty()"
             class="w-full px-4 py-3.5 rounded-2xl festive-card focus:border-yellow-400 focus:outline-none text-sm font-semibold" />
         </div>
       </div>
-      <button onclick="joinExistingParty()" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold mt-6">
+      <button type="button" onclick="joinExistingParty()" class="btn-gold w-full py-4 rounded-2xl text-base font-extrabold mt-6">
         🎤 Entrar na festa
       </button>
     </section>
@@ -644,7 +645,6 @@
         : `<li class="text-zinc-400">Ninguém na fila ainda.</li>`;
     }
 
-    // Cada convidado só pode apagar a própria música na fila
     window.removeOwnSongFromQueue = async (songId) => {
       const song = queueData.find(s => s.id === songId);
       if (!song) return;
@@ -664,7 +664,6 @@
       }
     };
 
-    // Escuta EXCLUSIVAMENTE os participantes e pontuações da festa ativa (parties/{partyId}/participants)
     function listenToCurrentPartyRanking(partyId) {
       if (!partyId || listeningPartyId === partyId) return;
       listeningPartyId = partyId;
@@ -698,6 +697,8 @@
               </div>`).join('')
             : `<p class="text-amber-100/70">Nenhum participante pontuou nesta festa.</p>`;
         }
+      }, (err) => {
+        console.warn("Aviso ao ler ranking da festa:", err);
       });
     }
 
@@ -786,8 +787,8 @@
       window.location.href = window.location.origin + window.location.pathname + '?modo=controle';
     };
     window.startFreshPartyFromTV = async () => {
-      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null }, { merge: true });
-      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true });
+      await setDoc(doc(db, "state", "party"), { status: "waiting", partyId: null }, { merge: true }).catch(() => {});
+      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null }, { merge: true }).catch(() => {});
       window.location.reload();
     };
 
@@ -854,60 +855,82 @@
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = party;
 
-      // Limpa fila anterior antes de abrir nova festa
-      const oldQueue = await getDocs(collection(db, "queue"));
-      oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)));
-
-      await setDoc(doc(db, "state", "party"), {
-        status: "active",
-        partyId: newPartyId,
-        name: party,
-        host: nick,
-        withScore: scoreMode,
-        updatedAt: serverTimestamp()
-      });
-
-      await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
-
-      await addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() });
-
-      // Registra EXCLUSIVAMENTE nesta festa
-      await setDoc(doc(db, "parties", newPartyId, "participants", slugify(nick)), {
-        name: nick, totalScore: 0, songsCount: 0, updatedAt: serverTimestamp()
-      }, { merge: true });
-
-      // Registra no histórico geral (apenas para o Admin)
-      await setDoc(doc(db, "participants", slugify(nick)), {
-        name: nick, lastParty: party, updatedAt: serverTimestamp()
-      }, { merge: true });
-
-      listenToCurrentPartyRanking(newPartyId);
+      // Abre a tela imediatamente para não travar em redes lentas
       showMobileScreen('hub');
+
+      try {
+        const oldQueue = await getDocs(collection(db, "queue"));
+        oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)).catch(() => {}));
+
+        await setDoc(doc(db, "state", "party"), {
+          status: "active",
+          partyId: newPartyId,
+          name: party,
+          host: nick,
+          withScore: scoreMode,
+          updatedAt: serverTimestamp()
+        });
+
+        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
+        await addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() });
+
+        await setDoc(doc(db, "parties", newPartyId, "participants", slugify(nick)), {
+          name: nick, totalScore: 0, songsCount: 0, updatedAt: serverTimestamp()
+        }, { merge: true }).catch(() => {});
+
+        await setDoc(doc(db, "participants", slugify(nick)), {
+          name: nick, lastParty: party, updatedAt: serverTimestamp()
+        }, { merge: true }).catch(() => {});
+
+        listenToCurrentPartyRanking(newPartyId);
+      } catch (err) {
+        console.error("Erro ao abrir festa:", err);
+      }
     };
 
+    // CORRIGIDO: entra na festa imediatamente sem travar em erro do Firestore
     window.joinExistingParty = async () => {
-      const nick = document.getElementById('join-nickname').value.trim();
+      const nickInput = document.getElementById('join-nickname');
+      const nick = nickInput ? nickInput.value.trim() : '';
       if (!nick) { alert('Digite seu apelido!'); return; }
 
       localStorage.setItem('misa_nick', nick);
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = activePartyName;
 
-      const pId = activePartyId || 'default';
-      await addDoc(collection(db, "visitors"), { name: nick, party: activePartyName, partyId: pId, createdAt: serverTimestamp() });
+      const pId = activePartyId || urlPartyId || 'default';
+      activePartyId = pId;
 
-      // Registra EXCLUSIVAMENTE nesta festa
-      await setDoc(doc(db, "parties", pId, "participants", slugify(nick)), {
-        name: nick, totalScore: 0, songsCount: 0, updatedAt: serverTimestamp()
-      }, { merge: true });
-
-      // Registra no histórico geral (apenas para o Admin)
-      await setDoc(doc(db, "participants", slugify(nick)), {
-        name: nick, lastParty: activePartyName, updatedAt: serverTimestamp()
-      }, { merge: true });
-
-      listenToCurrentPartyRanking(pId);
+      // Troca de tela imediatamente ao clicar!
       showMobileScreen('hub');
+      listenToCurrentPartyRanking(pId);
+
+      // Gravações no Firebase com try/catch individual para nunca travar o botão
+      try {
+        await addDoc(collection(db, "visitors"), {
+          name: nick,
+          party: activePartyName,
+          partyId: pId,
+          createdAt: serverTimestamp()
+        });
+      } catch (e) { console.warn("visitor err:", e); }
+
+      try {
+        await setDoc(doc(db, "parties", pId, "participants", slugify(nick)), {
+          name: nick,
+          totalScore: 0,
+          songsCount: 0,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch (e) { console.warn("party participant err:", e); }
+
+      try {
+        await setDoc(doc(db, "participants", slugify(nick)), {
+          name: nick,
+          lastParty: activePartyName,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch (e) { console.warn("global participant err:", e); }
     };
 
     window.handleSearchTyping = (val) => {
@@ -1005,19 +1028,17 @@
         singer: song.singer,
         partyId: pId,
         createdAt: serverTimestamp()
-      });
-      // Incrementa contador EXCLUSIVO desta festa
+      }).catch(() => {});
       await setDoc(doc(db, "parties", pId, "participants", slugify(song.singer)), {
         name: song.singer,
         songsCount: increment(1),
         updatedAt: serverTimestamp()
-      }, { merge: true });
-      // Incrementa contador geral (apenas Admin)
+      }, { merge: true }).catch(() => {});
       await setDoc(doc(db, "participants", slugify(song.singer)), {
         name: song.singer,
         songsCount: increment(1),
         updatedAt: serverTimestamp()
-      }, { merge: true });
+      }, { merge: true }).catch(() => {});
     }
 
     window.startSongNow = async () => {
@@ -1057,29 +1078,27 @@
 
     // Likes (+) e Deslikes (-)
     window.sendEmoji = async (emoji, points) => {
-      await setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() });
+      await setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() }).catch(() => {});
       await updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
       if (currentSongActive && currentSongActive.singer) {
         const sName = currentSongActive.singer;
         const pId = activePartyId || 'default';
-        // Atualiza pontuação EXCLUSIVA desta festa
         await setDoc(doc(db, "parties", pId, "participants", slugify(sName)), {
           name: sName,
           totalScore: increment(points),
           updatedAt: serverTimestamp()
-        }, { merge: true });
-        // Atualiza pontuação geral (apenas Admin)
+        }, { merge: true }).catch(() => {});
         await setDoc(doc(db, "participants", slugify(sName)), {
           name: sName,
           totalScore: increment(points),
           updatedAt: serverTimestamp()
-        }, { merge: true });
+        }, { merge: true }).catch(() => {});
       }
     };
 
     window.sendCommand = async (type) => {
       if (!isCurrentUserSinging()) return;
-      await setDoc(doc(db, "state", "command"), { type, ts: Date.now() });
+      await setDoc(doc(db, "state", "command"), { type, ts: Date.now() }).catch(() => {});
     };
 
     // ================= LISTENERS EM TEMPO REAL =================
