@@ -202,7 +202,7 @@
       </footer>
     </section>
 
-    <!-- TELA TV 4: PÓDIO / RANKING FINAL DA FESTA -->
+    <!-- TELA TV 4: PÓDIO / RANKING FINAL DA FESTA (EXCLUSIVO DESTA FESTA) -->
     <section id="tv-screen-ranking" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center"
              style="background: radial-gradient(circle at top, #3b131e 0%, #090509 70%);">
       <div class="logo-slot mb-4"></div>
@@ -285,7 +285,7 @@
       </button>
     </section>
 
-    <!-- CELULAR 2: HUB COM PALCO AO VIVO, FILA E RANKING DA FESTA -->
+    <!-- CELULAR 2: HUB COM PALCO AO VIVO, FILA E RANKING EXCLUSIVO DA FESTA -->
     <section id="mob-screen-hub" class="hidden space-y-4 flex-1 flex flex-col justify-between">
       <div class="space-y-4">
 
@@ -321,9 +321,9 @@
         </div>
 
         <div class="festive-card rounded-2xl p-4">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-yellow-300 mb-2">🏆 Ranking da Festa</h4>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-yellow-300 mb-2">🏆 Ranking desta Festa</h4>
           <ul id="mob-ranking-list" class="space-y-2 text-xs">
-            <li class="text-zinc-400">Ninguém pontuou ainda.</li>
+            <li class="text-zinc-400">Ninguém pontuou nesta festa ainda.</li>
           </ul>
         </div>
       </div>
@@ -359,7 +359,7 @@
       <button onclick="cancelCountdown()" class="text-xs text-zinc-400 underline">Cancelar</button>
     </section>
 
-    <!-- CELULAR 5: INTERAÇÃO COM A TV -->
+    <!-- CELULAR 5: INTERAÇÃO COM A TV (LIKES E DESLIKES) -->
     <section id="mob-screen-stage" class="hidden space-y-4 flex-1 flex flex-col justify-between">
       <div class="space-y-4">
         <div class="festive-card rounded-2xl p-5">
@@ -367,18 +367,38 @@
           <h3 id="mob-stage-singer" class="text-xl font-extrabold mt-1">Solta a voz! 🎶</h3>
           <p id="mob-stage-song" class="text-xs text-amber-100/70 truncate mt-0.5">-</p>
 
-          <p class="text-[10px] uppercase tracking-wider text-amber-200 font-bold mt-5 mb-2.5">Mande reações e likes para a TV</p>
+          <p class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold mt-5 mb-2">👍 Gostei (Soma pontos)</p>
           <div class="grid grid-cols-5 gap-2">
-            <button onclick="sendEmoji('🎅', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">🎅</button>
-            <button onclick="sendEmoji('😂', 8)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">😂</button>
-            <button onclick="sendEmoji('👍', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">👍</button>
-            <button onclick="sendEmoji('👏', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">👏</button>
-            <button onclick="sendEmoji('❤️', 15)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">❤️</button>
+            <button onclick="sendEmoji('🎅', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">🎅</button>
+            <button onclick="sendEmoji('😂', 8)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">😂</button>
+            <button onclick="sendEmoji('👍', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">👍</button>
+            <button onclick="sendEmoji('👏', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">👏</button>
+            <button onclick="sendEmoji('❤️', 15)" class="py-3 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-2xl transition">❤️</button>
           </div>
           <div class="grid grid-cols-3 gap-2 mt-2">
-            <button onclick="sendEmoji('🔥', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-sm font-bold transition">🔥 Top!</button>
-            <button onclick="sendEmoji('🥂', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-sm font-bold transition">🥂 Brinde!</button>
-            <button onclick="sendEmoji('🎉', 10)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-sm font-bold transition">🎉 Uhuu!</button>
+            <button onclick="sendEmoji('🔥', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🔥 Top! (+15)</button>
+            <button onclick="sendEmoji('🥂', 15)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🥂 Brinde (+15)</button>
+            <button onclick="sendEmoji('🎉', 10)" class="py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 active:scale-90 text-xs font-bold transition">🎉 Uhuu (+10)</button>
+          </div>
+
+          <p class="text-[10px] uppercase tracking-wider text-red-400 font-bold mt-4 mb-2">👎 Não gostei (Subtrai pontos)</p>
+          <div class="grid grid-cols-4 gap-2">
+            <button onclick="sendEmoji('👎', -10)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">👎</span>
+              <span>-10</span>
+            </button>
+            <button onclick="sendEmoji('🥶', -5)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">🥶</span>
+              <span>-5</span>
+            </button>
+            <button onclick="sendEmoji('😴', -10)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">😴</span>
+              <span>-10</span>
+            </button>
+            <button onclick="sendEmoji('🍅', -15)" class="py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/25 active:scale-90 text-xs font-bold text-red-300 transition flex flex-col items-center">
+              <span class="text-xl">🍅</span>
+              <span>-15</span>
+            </button>
           </div>
         </div>
 
@@ -475,7 +495,7 @@
       </div>
 
       <div class="festive-card rounded-2xl p-5">
-        <h3 class="text-sm font-extrabold mb-3">⭐ Ranking Geral (Todas as Festas)</h3>
+        <h3 class="text-sm font-extrabold mb-3">⭐ Ranking Geral (Histórico de Todas as Festas)</h3>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="text-amber-200 border-b border-white/10">
@@ -575,6 +595,8 @@
     let topSongsCache = [];
     let visitsChart = null;
     let qrSmallGeneratedFor = null;
+    let partyParticipantsUnsub = null;
+    let listeningPartyId = null;
 
     if (mode === 'admin') {
       document.getElementById('mode-admin').classList.remove('hidden');
@@ -598,7 +620,87 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
-    // Verifica se este celular pertence à pessoa que está cantando agora
+    function renderMobileQueueList() {
+      const mobList = document.getElementById('mob-queue-list');
+      if (!mobList) return;
+      const mySlug = slugify(localStorage.getItem('misa_nick') || '');
+
+      mobList.innerHTML = queueData.length
+        ? queueData.map((s, i) => {
+            const isMine = mySlug !== 'anonimo' && slugify(s.singer) === mySlug;
+            return `
+            <li class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3 py-2">
+              <div class="min-w-0 flex-1">
+                <p class="font-bold truncate">${i + 1}. ${s.title}</p>
+                <p class="text-[10px] text-yellow-300 truncate">🎤 ${s.singer}${isMine ? ' (Você)' : ''}</p>
+              </div>
+              ${isMine ? `
+                <button onclick="removeOwnSongFromQueue('${s.id}')" title="Apagar minha música"
+                  class="shrink-0 w-8 h-8 rounded-lg bg-red-500/15 border border-red-500/35 text-red-400 hover:bg-red-500/30 active:scale-90 flex items-center justify-center text-sm transition">
+                  🗑️
+                </button>` : ''}
+            </li>`;
+          }).join('')
+        : `<li class="text-zinc-400">Ninguém na fila ainda.</li>`;
+    }
+
+    // Cada convidado só pode apagar a própria música na fila
+    window.removeOwnSongFromQueue = async (songId) => {
+      const song = queueData.find(s => s.id === songId);
+      if (!song) return;
+
+      const myNick = localStorage.getItem('misa_nick') || '';
+      if (!myNick || slugify(song.singer) !== slugify(myNick)) {
+        alert('Você só pode apagar as músicas que você mesmo escolheu!');
+        return;
+      }
+
+      if (!confirm(`Remover "${song.title}" da fila?`)) return;
+
+      try {
+        await deleteDoc(doc(db, "queue", songId));
+      } catch (err) {
+        alert('Não foi possível remover a música agora.');
+      }
+    };
+
+    // Escuta EXCLUSIVAMENTE os participantes e pontuações da festa ativa (parties/{partyId}/participants)
+    function listenToCurrentPartyRanking(partyId) {
+      if (!partyId || listeningPartyId === partyId) return;
+      listeningPartyId = partyId;
+      if (partyParticipantsUnsub) partyParticipantsUnsub();
+
+      const colRef = collection(db, "parties", partyId, "participants");
+      partyParticipantsUnsub = onSnapshot(colRef, (snap) => {
+        const list = snap.docs.map(d => d.data())
+          .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+
+        const medals = ['🥇', '🥈', '🥉'];
+
+        const mobRank = document.getElementById('mob-ranking-list');
+        if (mobRank) {
+          mobRank.innerHTML = list.length
+            ? list.slice(0, 8).map((p, i) => `
+              <li class="flex items-center justify-between bg-black/30 rounded-xl px-3 py-2">
+                <span class="font-bold truncate">${medals[i] || `#${i + 1}`} ${p.name}</span>
+                <span class="text-yellow-300 font-extrabold">${p.totalScore || 0} pts</span>
+              </li>`).join('')
+            : `<li class="text-zinc-400">Ninguém pontuou nesta festa ainda.</li>`;
+        }
+
+        const podium = document.getElementById('tv-podium-container');
+        if (podium) {
+          podium.innerHTML = list.length
+            ? list.slice(0, 8).map((p, i) => `
+              <div class="flex items-center justify-between px-6 py-4 rounded-2xl ${i === 0 ? 'bg-yellow-400/20 border-2 border-yellow-400 text-xl' : 'festive-card text-base'}">
+                <span class="font-extrabold">${medals[i] || `#${i + 1}`} ${p.name}</span>
+                <span class="font-black text-yellow-300">${p.totalScore || 0} pts <span class="text-xs font-normal text-amber-100/70">(${p.songsCount || 0} mús.)</span></span>
+              </div>`).join('')
+            : `<p class="text-amber-100/70">Nenhum participante pontuou nesta festa.</p>`;
+        }
+      });
+    }
+
     function isCurrentUserSinging() {
       const myNick = localStorage.getItem('misa_nick') || '';
       if (!myNick || !currentSongActive || !currentSongActive.singer) return false;
@@ -620,7 +722,6 @@
       }
     }
 
-    // Regra de 1 música por vez (Round-Robin): escolhe a próxima música de alguém DIFERENTE de quem cantou por último
     function getNextSongFromQueue() {
       if (!queueData.length) return null;
       const lastSingerSlug = currentSongActive ? slugify(currentSongActive.singer) : null;
@@ -708,6 +809,9 @@
       if (screen === 'search' && !document.getElementById('mob-search-input').value.trim()) {
         renderMostPlayedInSearch();
       }
+      if (screen === 'hub') {
+        renderMobileQueueList();
+      }
       if (screen === 'stage') {
         updateMobileControlBarVisibility();
       }
@@ -750,6 +854,7 @@
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = party;
 
+      // Limpa fila anterior antes de abrir nova festa
       const oldQueue = await getDocs(collection(db, "queue"));
       oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)));
 
@@ -765,10 +870,18 @@
       await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
 
       await addDoc(collection(db, "visitors"), { name: nick, party, partyId: newPartyId, createdAt: serverTimestamp() });
+
+      // Registra EXCLUSIVAMENTE nesta festa
+      await setDoc(doc(db, "parties", newPartyId, "participants", slugify(nick)), {
+        name: nick, totalScore: 0, songsCount: 0, updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      // Registra no histórico geral (apenas para o Admin)
       await setDoc(doc(db, "participants", slugify(nick)), {
         name: nick, lastParty: party, updatedAt: serverTimestamp()
       }, { merge: true });
 
+      listenToCurrentPartyRanking(newPartyId);
       showMobileScreen('hub');
     };
 
@@ -780,11 +893,20 @@
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = activePartyName;
 
-      await addDoc(collection(db, "visitors"), { name: nick, party: activePartyName, partyId: activePartyId, createdAt: serverTimestamp() });
+      const pId = activePartyId || 'default';
+      await addDoc(collection(db, "visitors"), { name: nick, party: activePartyName, partyId: pId, createdAt: serverTimestamp() });
+
+      // Registra EXCLUSIVAMENTE nesta festa
+      await setDoc(doc(db, "parties", pId, "participants", slugify(nick)), {
+        name: nick, totalScore: 0, songsCount: 0, updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      // Registra no histórico geral (apenas para o Admin)
       await setDoc(doc(db, "participants", slugify(nick)), {
         name: nick, lastParty: activePartyName, updatedAt: serverTimestamp()
       }, { merge: true });
 
+      listenToCurrentPartyRanking(pId);
       showMobileScreen('hub');
     };
 
@@ -843,7 +965,7 @@
           createdAt: serverTimestamp()
         });
         document.getElementById('mob-search-input').value = '';
-        alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})\nCada convidado canta 1 música por vez. Enquanto espera, mande likes e reações para quem está no palco!`);
+        alert(`✅ "${title}" entrou na fila de espera! (${guestTotal + 1}/${MAX_SONGS_PER_GUEST})\nCada convidado canta 1 música por vez. Enquanto espera, mande likes ou deslikes para quem está no palco!`);
         showMobileScreen('stage');
         return;
       }
@@ -868,21 +990,29 @@
     };
 
     async function launchSongOnTV(song) {
+      const pId = activePartyId || 'default';
       await setDoc(doc(db, "state", "nowPlaying"), {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
         score: 0,
-        partyId: activePartyId || 'default',
+        partyId: pId,
         startedAt: Date.now()
       });
       await addDoc(collection(db, "songsHistory"), {
         videoId: song.videoId,
         title: song.title,
         singer: song.singer,
-        partyId: activePartyId || 'default',
+        partyId: pId,
         createdAt: serverTimestamp()
       });
+      // Incrementa contador EXCLUSIVO desta festa
+      await setDoc(doc(db, "parties", pId, "participants", slugify(song.singer)), {
+        name: song.singer,
+        songsCount: increment(1),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      // Incrementa contador geral (apenas Admin)
       await setDoc(doc(db, "participants", slugify(song.singer)), {
         name: song.singer,
         songsCount: increment(1),
@@ -925,11 +1055,20 @@
       }
     };
 
+    // Likes (+) e Deslikes (-)
     window.sendEmoji = async (emoji, points) => {
       await setDoc(doc(db, "state", "reaction"), { emoji, points, ts: Date.now() });
       await updateDoc(doc(db, "state", "nowPlaying"), { score: increment(points) }).catch(() => {});
       if (currentSongActive && currentSongActive.singer) {
         const sName = currentSongActive.singer;
+        const pId = activePartyId || 'default';
+        // Atualiza pontuação EXCLUSIVA desta festa
+        await setDoc(doc(db, "parties", pId, "participants", slugify(sName)), {
+          name: sName,
+          totalScore: increment(points),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        // Atualiza pontuação geral (apenas Admin)
         await setDoc(doc(db, "participants", slugify(sName)), {
           name: sName,
           totalScore: increment(points),
@@ -938,7 +1077,6 @@
       }
     };
 
-    // Proteção extra: apenas quem está cantando pode enviar Play/Pause ou Next
     window.sendCommand = async (type) => {
       if (!isCurrentUserSinging()) return;
       await setDoc(doc(db, "state", "command"), { type, ts: Date.now() });
@@ -952,19 +1090,7 @@
       document.getElementById('tv-waiting-queue-count').textContent = queueData.length;
       document.getElementById('mob-queue-count').textContent = queueData.length;
       updateTvNextSingerDisplay();
-
-      const mobList = document.getElementById('mob-queue-list');
-      if (mobList) {
-        mobList.innerHTML = queueData.length
-          ? queueData.map((s, i) => `
-            <li class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3 py-2">
-              <div class="min-w-0">
-                <p class="font-bold truncate">${i + 1}. ${s.title}</p>
-                <p class="text-[10px] text-yellow-300 truncate">🎤 ${s.singer}</p>
-              </div>
-            </li>`).join('')
-          : `<li class="text-zinc-400">Ninguém na fila ainda.</li>`;
-      }
+      renderMobileQueueList();
     });
 
     onSnapshot(query(collection(db, "songsHistory"), orderBy("createdAt", "desc")), (snap) => {
@@ -987,32 +1113,12 @@
       }
     });
 
+    // Ranking GERAL (apenas para a tabela do Admin)
     onSnapshot(collection(db, "participants"), (snap) => {
+      if (mode !== 'admin') return;
       const list = snap.docs.map(d => d.data())
         .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
-
       const medals = ['🥇', '🥈', '🥉'];
-      const mobRank = document.getElementById('mob-ranking-list');
-      if (mobRank) {
-        mobRank.innerHTML = list.length
-          ? list.slice(0, 5).map((p, i) => `
-            <li class="flex items-center justify-between bg-black/30 rounded-xl px-3 py-2">
-              <span class="font-bold truncate">${medals[i] || `#${i + 1}`} ${p.name}</span>
-              <span class="text-yellow-300 font-extrabold">${p.totalScore || 0} pts</span>
-            </li>`).join('')
-          : `<li class="text-zinc-400">Ninguém pontuou ainda.</li>`;
-      }
-
-      const podium = document.getElementById('tv-podium-container');
-      if (podium) {
-        podium.innerHTML = list.slice(0, 5).map((p, i) => `
-          <div class="flex items-center justify-between px-6 py-4 rounded-2xl ${i === 0 ? 'bg-yellow-400/20 border-2 border-yellow-400 text-xl' : 'festive-card text-base'}">
-            <span class="font-extrabold">${medals[i] || `#${i + 1}`} ${p.name}</span>
-            <span class="font-black text-yellow-300">${p.totalScore || 0} pts <span class="text-xs font-normal text-amber-100/70">(${p.songsCount || 0} mús.)</span></span>
-          </div>
-        `).join('');
-      }
-
       const admTable = document.getElementById('adm-alltime-table');
       if (admTable) {
         admTable.innerHTML = list.map((p, i) => `
@@ -1029,7 +1135,10 @@
       if (!snap.exists()) return;
       const p = snap.data();
       activePartyName = p.name || 'Festa de Fim de Ano';
-      if (p.partyId) activePartyId = p.partyId;
+      if (p.partyId) {
+        activePartyId = p.partyId;
+        listenToCurrentPartyRanking(p.partyId);
+      }
 
       document.getElementById('adm-stat-party').textContent = p.status === 'active' ? activePartyName : (p.status === 'finished' ? 'Pódio na TV' : 'Aguardando');
       document.getElementById('join-party-name').textContent = activePartyName;
