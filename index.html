@@ -281,10 +281,26 @@
       </button>
     </section>
 
-    <!-- CELULAR 2: HUB COM FILA E RANKING DA FESTA -->
+    <!-- CELULAR 2: HUB COM PALCO AO VIVO, FILA E RANKING DA FESTA -->
     <section id="mob-screen-hub" class="hidden space-y-4 flex-1 flex flex-col justify-between">
       <div class="space-y-4">
-        <div class="festive-card rounded-2xl p-4">
+
+        <!-- CARD DESTACADO: QUEM ESTÁ CANTANDO AGORA (BOTÃO PARA VOLTAR E INTERAGIR) -->
+        <div id="mob-hub-live-card" class="hidden festive-card rounded-2xl p-4 border-2 border-yellow-400/50 bg-yellow-400/10">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-yellow-300">
+              <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+              No palco agora
+            </span>
+          </div>
+          <h3 id="mob-hub-live-singer" class="text-base font-extrabold mt-1">-</h3>
+          <p id="mob-hub-live-song" class="text-xs text-amber-100/80 truncate mb-3">-</p>
+          <button onclick="showMobileScreen('stage')" class="btn-gold w-full py-2.5 rounded-xl text-xs font-extrabold">
+            ❤️ Interagir / Mandar Reações
+          </button>
+        </div>
+
+        <div id="mob-hub-free-card" class="festive-card rounded-2xl p-4">
           <p class="text-[11px] font-bold uppercase tracking-wider text-yellow-300">Palco Livre</p>
           <h3 class="text-lg font-extrabold mt-0.5">Festa aberta! Chama a galera 🎄</h3>
           <p class="text-xs text-amber-100/70 mt-1">Use o QR Code da TV para adicionar mais amigos.</p>
@@ -347,7 +363,7 @@
           <h3 id="mob-stage-singer" class="text-xl font-extrabold mt-1">Solta a voz! 🎶</h3>
           <p id="mob-stage-song" class="text-xs text-amber-100/70 truncate mt-0.5">-</p>
 
-          <p class="text-[10px] uppercase tracking-wider text-amber-200 font-bold mt-5 mb-2.5">Mande reações para a TV</p>
+          <p class="text-[10px] uppercase tracking-wider text-amber-200 font-bold mt-5 mb-2.5">Mande reações e likes para a TV</p>
           <div class="grid grid-cols-5 gap-2">
             <button onclick="sendEmoji('🎅', 10)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">🎅</button>
             <button onclick="sendEmoji('😂', 8)" class="py-3 rounded-xl bg-white/5 hover:bg-white/15 active:scale-90 text-2xl transition">😂</button>
@@ -569,7 +585,6 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
-    // Função corrigida para SEMPRE renderizar o QR Code pequeno na TV
     function updateSmallQrCode(partyId) {
       if (mode) return;
       const finalPartyId = partyId || 'ativa';
@@ -742,6 +757,7 @@
     window.selectSong = async (videoId, title) => {
       const singer = localStorage.getItem('misa_nick') || 'Anônimo';
 
+      // Se já tem alguém cantando, vai direto para a fila e abre a tela de interação com o palco!
       if (currentSongActive && currentSongActive.videoId) {
         await addDoc(collection(db, "queue"), {
           videoId,
@@ -751,8 +767,8 @@
           createdAt: serverTimestamp()
         });
         document.getElementById('mob-search-input').value = '';
-        alert(`✅ "${title}" entrou na fila de espera! Aguarde a música atual terminar.`);
-        showMobileScreen('hub');
+        alert(`✅ "${title}" entrou na fila de espera! Enquanto espera sua vez, mande likes e reações para quem está cantando.`);
+        showMobileScreen('stage');
         return;
       }
 
@@ -813,7 +829,7 @@
           createdAt: serverTimestamp()
         });
         alert(`Outro cantor acabou de entrar no palco! "${song.title}" foi para a fila de espera.`);
-        showMobileScreen('hub');
+        showMobileScreen('stage');
         return;
       }
 
@@ -963,10 +979,21 @@
       const data = snap.data();
       currentSongActive = data.videoId ? data : null;
 
-      if (mode === 'controle' && data.videoId) {
-        document.getElementById('mob-stage-singer').textContent = `${data.singer} no palco! 🎶`;
-        document.getElementById('mob-stage-song').textContent = data.title;
-        document.getElementById('mob-bar-song').textContent = data.title;
+      if (mode === 'controle') {
+        const liveCard = document.getElementById('mob-hub-live-card');
+        const freeCard = document.getElementById('mob-hub-free-card');
+        if (data.videoId) {
+          document.getElementById('mob-stage-singer').textContent = `${data.singer} no palco! 🎶`;
+          document.getElementById('mob-stage-song').textContent = data.title;
+          document.getElementById('mob-bar-song').textContent = data.title;
+          document.getElementById('mob-hub-live-singer').textContent = data.singer;
+          document.getElementById('mob-hub-live-song').textContent = data.title;
+          liveCard.classList.remove('hidden');
+          freeCard.classList.add('hidden');
+        } else {
+          liveCard.classList.add('hidden');
+          freeCard.classList.remove('hidden');
+        }
       }
 
       if (!mode) {
