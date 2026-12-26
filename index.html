@@ -32,6 +32,13 @@
     }
     @keyframes twinkle { 0% { opacity: 0.65; } 100% { opacity: 1; } }
 
+    /* Garante que o QR Code sempre apareça visível */
+    #tv-qr-small img, #tv-qr-small canvas,
+    #tv-qr-big img, #tv-qr-big canvas {
+      display: block !important;
+      margin: 0 auto;
+    }
+
     /* Neve caindo por cima de tudo na TV (z-index maior que o palco) */
     #snow-layer {
       position: fixed;
@@ -167,7 +174,7 @@
 
         <!-- QR Code flutuante (específico desta festa!) -->
         <div class="absolute top-6 right-5 bg-black/85 backdrop-blur-md border border-amber-400/40 p-2.5 rounded-2xl text-center shadow-2xl z-50">
-          <div id="tv-qr-small" class="bg-white p-1.5 rounded-xl inline-block"></div>
+          <div id="tv-qr-small" class="bg-white p-1.5 rounded-xl inline-block min-w-[96px] min-h-[96px]"></div>
           <p class="text-[11px] font-bold text-yellow-300 mt-1">Entrar na festa!</p>
         </div>
       </div>
@@ -471,7 +478,6 @@
         events: {
           onReady: () => { window.isPlayerReady = true; },
           onStateChange: (e) => {
-            // Quando o vídeo acaba, a TV chama automaticamente a próxima música da fila (ou encerra e mostra o pódio!)
             if (e.data === YT.PlayerState.ENDED && typeof window.advancePartyQueue === 'function') {
               window.advancePartyQueue();
             }
@@ -509,7 +515,7 @@
     const logoHTML = document.getElementById('logo-template').innerHTML;
     document.querySelectorAll('.logo-slot').forEach(el => el.innerHTML = logoHTML);
 
-    // Gera flocos de neve (agora com z-index acima do palco/vídeo na TV)
+    // Gera flocos de neve
     const snowLayer = document.getElementById('snow-layer');
     for (let i = 0; i < 32; i++) {
       const f = document.createElement('div');
@@ -533,7 +539,7 @@
     let lastCommandTs = 0;
     let lastEmojiTs = 0;
     let currentPlayingId = null;
-    let currentSongActive = null; // guarda a música que está tocando agora
+    let currentSongActive = null;
     let activePartyId = urlPartyId || null;
     let activePartyName = 'Festa de Fim de Ano';
     let queueData = [];
@@ -550,7 +556,6 @@
         document.getElementById('setup-nickname').value = savedNick;
         document.getElementById('join-nickname').value = savedNick;
       }
-      // Se veio pelo QR Code de uma festa aberta (?festa=...), mostra a tela de convidado
       if (urlPartyId) {
         showMobileScreen('join');
       }
@@ -564,13 +569,28 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
+    // Função corrigida para SEMPRE renderizar o QR Code pequeno na TV
     function updateSmallQrCode(partyId) {
-      if (mode || !partyId || qrSmallGeneratedFor === partyId) return;
-      qrSmallGeneratedFor = partyId;
+      if (mode) return;
+      const finalPartyId = partyId || 'ativa';
+      if (qrSmallGeneratedFor === finalPartyId) return;
+
       const smallEl = document.getElementById('tv-qr-small');
+      if (!smallEl) return;
+
+      qrSmallGeneratedFor = finalPartyId;
       smallEl.innerHTML = '';
-      const joinUrl = `${window.location.origin}${window.location.pathname}?modo=controle&festa=${encodeURIComponent(partyId)}`;
-      new QRCode(smallEl, { text: joinUrl, width: 88, height: 88 });
+
+      const joinUrl = `${window.location.origin}${window.location.pathname}?modo=controle&festa=${encodeURIComponent(finalPartyId)}`;
+
+      setTimeout(() => {
+        new QRCode(smallEl, {
+          text: joinUrl,
+          width: 96,
+          height: 96,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }, 150);
     }
 
     // TV
@@ -631,7 +651,6 @@
       `;
     }
 
-    // HOST abre uma nova festa
     window.openParty = async () => {
       const nick = document.getElementById('setup-nickname').value.trim();
       const party = document.getElementById('setup-party').value.trim() || 'Festa de Fim de Ano';
@@ -645,7 +664,6 @@
       document.getElementById('mob-header-user').textContent = nick;
       document.getElementById('mob-header-party').textContent = party;
 
-      // Limpa fila anterior antes de abrir nova festa
       const oldQueue = await getDocs(collection(db, "queue"));
       oldQueue.forEach(d => deleteDoc(doc(db, "queue", d.id)));
 
@@ -668,7 +686,6 @@
       showMobileScreen('hub');
     };
 
-    // CONVIDADO entra pelo QR Code específico da festa
     window.joinExistingParty = async () => {
       const nick = document.getElementById('join-nickname').value.trim();
       if (!nick) { alert('Digite seu apelido!'); return; }
@@ -722,11 +739,9 @@
       }
     }
 
-    // LÓGICA CORRIGIDA DE FILA: só inicia imediatamente se NÃO houver música tocando!
     window.selectSong = async (videoId, title) => {
       const singer = localStorage.getItem('misa_nick') || 'Anônimo';
 
-      // Se já existe uma música tocando no palco, manda direto para a fila de espera (não interrompe!)
       if (currentSongActive && currentSongActive.videoId) {
         await addDoc(collection(db, "queue"), {
           videoId,
@@ -741,7 +756,6 @@
         return;
       }
 
-      // Se o palco está livre, faz a contagem de 10 segundos para começar
       pendingSong = { videoId, title, singer };
       document.getElementById('countdown-song-title').textContent = title;
       let t = 10;
@@ -790,7 +804,6 @@
       const song = pendingSong;
       pendingSong = null;
 
-      // Dupla proteção: se outra pessoa começou enquanto estava contando, vai para a fila
       if (currentSongActive && currentSongActive.videoId) {
         await addDoc(collection(db, "queue"), {
           videoId: song.videoId,
@@ -808,7 +821,6 @@
       showMobileScreen('stage');
     };
 
-    // Avança a fila automaticamente na TV (ou encerra a festa e mostra o Pódio se a fila acabou!)
     window.advancePartyQueue = async () => {
       if (mode) return;
       if (queueData.length > 0) {
@@ -816,7 +828,6 @@
         await deleteDoc(doc(db, "queue", nextSong.id));
         await launchSongOnTV(nextSong);
       } else {
-        // Fila vazia após fim da música -> Encerra a festa e vai para o Ranking Final automaticamente!
         await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, startedAt: null });
         await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
       }
@@ -841,7 +852,6 @@
 
     // ================= LISTENERS EM TEMPO REAL =================
 
-    // 1. Fila de Espera
     onSnapshot(query(collection(db, "queue"), orderBy("createdAt", "asc")), (snap) => {
       queueData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       document.getElementById('tv-footer-queue').textContent = `Fila: ${queueData.length}`;
@@ -862,7 +872,6 @@
       }
     });
 
-    // 2. Histórico de músicas (para "Mais tocadas" e Admin)
     onSnapshot(query(collection(db, "songsHistory"), orderBy("createdAt", "desc")), (snap) => {
       const tally = {};
       snap.docs.forEach(d => {
@@ -883,7 +892,6 @@
       }
     });
 
-    // 3. Participantes & Ranking
     onSnapshot(collection(db, "participants"), (snap) => {
       const list = snap.docs.map(d => d.data())
         .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
@@ -922,7 +930,6 @@
       }
     });
 
-    // 4. Estado da Festa (atualiza TV e QR Code específico da festa)
     onSnapshot(doc(db, "state", "party"), (snap) => {
       if (!snap.exists()) return;
       const p = snap.data();
@@ -951,7 +958,6 @@
       }
     });
 
-    // 5. Música tocando agora
     onSnapshot(doc(db, "state", "nowPlaying"), (snap) => {
       if (!snap.exists()) return;
       const data = snap.data();
@@ -979,7 +985,6 @@
       }
     });
 
-    // 6. Reações (emojis na TV)
     onSnapshot(doc(db, "state", "reaction"), (snap) => {
       if (!snap.exists() || mode) return;
       const d = snap.data();
@@ -994,7 +999,6 @@
       }
     });
 
-    // 7. Comandos remotos (Play/Pause e Pular -> avança para próxima da fila ou pódio)
     onSnapshot(doc(db, "state", "command"), (snap) => {
       if (!snap.exists() || mode) return;
       const d = snap.data();
