@@ -457,11 +457,14 @@
           </div>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="showPodiumOnTV()" class="btn-gold px-4 py-2 rounded-xl text-xs font-extrabold">🏆 Mostrar Pódio na TV</button>
-          <button type="button" onclick="endPartyAndClearAll()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-extrabold">🗑️ Encerrar Festa & Limpar Cache</button>
-          <button type="button" onclick="adminSignOut()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">Sair</button>
+          <button type="button" onclick="showPodiumOnTV()" class="btn-gold px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer">🏆 Mostrar Pódio na TV</button>
+          <button type="button" onclick="endPartyAndClearAll()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-extrabold cursor-pointer">🗑️ Encerrar Festa & Limpar Cache</button>
+          <button type="button" onclick="adminSignOut()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">Sair</button>
         </div>
       </div>
+
+      <!-- STATUS AO VIVO DAS AÇÕES DO ADMIN -->
+      <div id="adm-status-bar" class="hidden rounded-xl px-4 py-3 text-xs font-bold border"></div>
 
       <!-- FESTAS ATIVAS NO MOMENTO -->
       <div class="festive-card rounded-2xl p-5 border-2 border-emerald-500/30">
@@ -637,11 +640,25 @@
       return (name || 'anonimo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_') || 'anonimo';
     }
 
-    function withTimeout(promise, ms = 4000) {
+    function withTimeout(promise, ms = 5000) {
       return Promise.race([
         promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo esgotado ao conectar com o Firebase (' + ms + 'ms)')), ms))
       ]);
+    }
+
+    function setAdminStatus(msg, type = 'info') {
+      const bar = document.getElementById('adm-status-bar');
+      if (!bar) return;
+      bar.classList.remove('hidden', 'bg-emerald-500/20', 'border-emerald-400/50', 'text-emerald-200', 'bg-red-500/20', 'border-red-400/50', 'text-red-200', 'bg-amber-500/20', 'border-amber-400/50', 'text-amber-200');
+      if (type === 'success') {
+        bar.classList.add('bg-emerald-500/20', 'border-emerald-400/50', 'text-emerald-200');
+      } else if (type === 'error') {
+        bar.classList.add('bg-red-500/20', 'border-red-400/50', 'text-red-200');
+      } else {
+        bar.classList.add('bg-amber-500/20', 'border-amber-400/50', 'text-amber-200');
+      }
+      bar.textContent = msg;
     }
 
     function resetLocalDeviceState(showEndedNotice = false) {
@@ -683,7 +700,6 @@
         return;
       }
 
-      // Palco livre -> abre a contagem imediatamente sem esperar Firebase!
       if (!currentSongActive || !currentSongActive.videoId) {
         pendingSong = { videoId, title, singer };
         document.getElementById('countdown-song-title').textContent = title;
@@ -699,7 +715,6 @@
         return;
       }
 
-      // Palco ocupado -> envia para fila com timeout de 4s
       const originalText = 'Quero essa';
       btn.disabled = true;
       btn.textContent = 'Enviando...';
@@ -1198,7 +1213,7 @@
               <p class="text-[11px] text-zinc-400 mt-0.5">Fila atual: <strong>${queueData.length}</strong> música(s)</p>
             </div>
             <button type="button" onclick="endPartyAndClearAll('${escapeAttr(partyDoc.partyId)}')"
-              class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-extrabold transition shrink-0">
+              class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-extrabold transition shrink-0 cursor-pointer">
               🗑️ Encerrar Festa
             </button>
           </div>
@@ -1209,36 +1224,40 @@
       }
     }
 
-    // Encerra a festa SELECIONADA na TV e em TODOS os dispositivos conectados
+    // Sem confirm() bloqueante + feedback ao vivo + timeout de segurança
     window.endPartyAndClearAll = async (targetPartyId) => {
-      const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId;
-      if (!confirm('Tem certeza que deseja encerrar esta festa?\nEla será encerrada na TV e em todos os celulares conectados, e os dados/cache dela serão apagados.')) return;
+      const pId = targetPartyId || (currentPartyDocData && currentPartyDocData.partyId) || activePartyId || 'all';
+      setAdminStatus(`⏳ Encerrando festa (${pId}) no Firestore...`, 'info');
 
       try {
-        await setDoc(doc(db, "state", "party"), {
+        await withTimeout(setDoc(doc(db, "state", "party"), {
           status: "waiting",
           partyId: null,
           name: null,
           host: null,
-          lastEndedPartyId: pId || 'all',
+          lastEndedPartyId: pId,
           endedAt: Date.now(),
           updatedAt: serverTimestamp()
-        });
-        await setDoc(doc(db, "state", "nowPlaying"), { videoId: null, title: null, singer: null, score: 0, startedAt: null });
-        await setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 });
-        await setDoc(doc(db, "state", "command"), { type: null, ts: 0 });
+        }), 5000);
+
+        await withTimeout(setDoc(doc(db, "state", "nowPlaying"), {
+          videoId: null, title: null, singer: null, score: 0, startedAt: null
+        }), 5000);
+
+        await setDoc(doc(db, "state", "reaction"), { emoji: null, points: 0, ts: 0 }).catch(() => {});
+        await setDoc(doc(db, "state", "command"), { type: null, ts: 0 }).catch(() => {});
       } catch (err) {
-        console.error('Erro ao resetar estado da festa:', err);
-        alert('Erro de permissão no Firestore ao encerrar a festa. Verifique as regras de segurança do Firebase.');
+        console.error('Erro ao encerrar festa:', err);
+        setAdminStatus(`❌ Falha ao gravar no Firestore: ${err.code || err.message}. Verifique as Regras de Segurança do Firebase.`, 'error');
         return;
       }
 
-      // Apaga fila e participantes da festa encerrada em paralelo
+      // Limpa fila e participantes em segundo plano
       try {
         const qSnap = await getDocs(collection(db, "queue"));
         await Promise.allSettled(qSnap.docs.map(d => deleteDoc(doc(db, "queue", d.id))));
 
-        if (pId) {
+        if (pId && pId !== 'all') {
           const pSnap = await getDocs(collection(db, "parties", pId, "participants"));
           await Promise.allSettled(pSnap.docs.map(d => deleteDoc(doc(db, "parties", pId, "participants", d.id))));
         }
@@ -1256,7 +1275,8 @@
 
       currentPartyDocData = { status: 'waiting', partyId: null };
       renderAdminActiveParties(currentPartyDocData);
-      alert('✅ Festa encerrada na TV e nos celulares conectados! Cache e dados limpos.');
+      document.getElementById('adm-stat-party').textContent = 'Aguardando';
+      setAdminStatus('✅ Festa encerrada com sucesso na TV e nos celulares conectados! Cache e dados limpos.', 'success');
     };
 
     // ================= LISTENERS EM TEMPO REAL =================
@@ -1317,12 +1337,13 @@
         renderAdminActiveParties(p);
       }
 
-      // Se a festa foi encerrada pelo Admin -> encerra na TV e em TODOS os celulares conectados àquela festa
       const partyEndedByAdmin = p.status === 'waiting' && p.endedAt;
       const isThisPartyEnded = p.lastEndedPartyId && activePartyId && (p.lastEndedPartyId === activePartyId || p.lastEndedPartyId === 'all');
 
       if (partyEndedByAdmin || isThisPartyEnded) {
-        resetLocalDeviceState(true);
+        if (mode !== 'admin') {
+          resetLocalDeviceState(true);
+        }
         document.getElementById('adm-stat-party').textContent = 'Aguardando';
         return;
       }
@@ -1434,7 +1455,7 @@
     window.adminSignOut = () => signOut(auth);
     window.showPodiumOnTV = async () => {
       await setDoc(doc(db, "state", "party"), { status: "finished" }, { merge: true });
-      alert('Pódio exibido na TV! 🏆');
+      setAdminStatus('🏆 Pódio exibido na TV!', 'success');
     };
 
     onAuthStateChanged(auth, (user) => {
